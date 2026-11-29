@@ -1,8 +1,8 @@
 {
-  "name": "academy-manager",
+  "name": "p10-academy-manager",
   "version": "1.0.0",
   "private": true,
-  "description": "Academy management application",
+  "description": "P10 ACADEMY — Persian desktop management system for academies and training centers",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
@@ -22,5 +22,6 @@
   "engines": {
     "node": ">=22.12.0",
     "npm": ">=10.0.0"
-  }
+  },
+  "author": "P10 ACADEMY"
 }
