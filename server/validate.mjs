@@ -11,12 +11,12 @@ function date(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
-function fields(row, names) {
+function fields(row, names, optional = []) {
   return (
     row &&
     typeof row === 'object' &&
     !Array.isArray(row) &&
-    Object.keys(row).length === names.length &&
+    Object.keys(row).every((key) => names.includes(key) || optional.includes(key)) &&
     names.every((key) => Object.hasOwn(row, key))
   )
 }
@@ -30,20 +30,43 @@ function slot(row) {
   )
 }
 
+function learning(v) {
+  return (
+    fields(v, ['level', 'notes', 'projects', 'strengths', 'focus', 'topics']) &&
+    text(v.level) &&
+    [v.notes, v.projects, v.strengths, v.focus].every((t) => text(t, 10000)) &&
+    collection(
+      v.topics,
+      (row) =>
+        fields(row, ['id', 'title', 'state']) &&
+        id(row.title) &&
+        ['todo', 'current', 'done'].includes(row.state),
+    )
+  )
+}
+function format(row) {
+  if (row.online !== undefined && typeof row.online !== 'boolean') return false
+  if (row.meeting === undefined || row.meeting === '') return true
+  return (
+    text(row.meeting, 1500) && URL.canParse(row.meeting) && new URL(row.meeting).protocol === 'https:'
+  )
+}
 function student(row) {
   return (
-    fields(row, [
-      'id',
-      'name',
-      'age',
-      'grade',
-      'phone',
-      'subject',
-      'fee',
-      'slots',
-      'start',
-      'archived',
-    ]) &&
+    fields(
+      row,
+      ['id', 'name', 'age', 'grade', 'phone', 'subject', 'fee', 'slots', 'start', 'archived'],
+      ['guardian', 'guardianPhone', 'joined', 'learning', 'online', 'meeting', 'birthday', 'rates'],
+    ) &&
+    (row.birthday === undefined || date(row.birthday)) &&
+    (row.rates === undefined ||
+      (Array.isArray(row.rates) &&
+        row.rates.every((r) => fields(r, ['date', 'fee']) && date(r.date) && fee(r.fee)))) &&
+    (row.guardian === undefined || text(row.guardian)) &&
+    (row.guardianPhone === undefined || text(row.guardianPhone)) &&
+    (row.joined === undefined || date(row.joined)) &&
+    (row.learning === undefined || learning(row.learning)) &&
+    format(row) &&
     id(row.name) &&
     (row.age === null || integer(row.age, 0, 150)) &&
     text(row.grade) &&
@@ -59,7 +82,13 @@ function student(row) {
 
 function lesson(row) {
   return (
-    fields(row, ['id', 'studentId', 'date', 'time', 'minutes', 'status', 'fee', 'topic', 'homework']) &&
+    fields(
+      row,
+      ['id', 'studentId', 'date', 'time', 'minutes', 'status', 'fee', 'topic', 'homework'],
+      ['completed', 'online', 'meeting'],
+    ) &&
+    format(row) &&
+    (row.completed === undefined || typeof row.completed === 'boolean') &&
     date(row.date) &&
     time(row.time) &&
     integer(row.minutes, 1, 1440) &&

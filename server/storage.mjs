@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { validData } from './validate.mjs'
+import { validAuth } from './auth.mjs'
 
 const pathname = 'academy/v1.json'
 const initial = () => ({ data: { students: [], lessons: [], payments: [] }, revision: 'new' })
@@ -23,10 +24,10 @@ function readLocal(file) {
 }
 
 // Synchronous compare + rename keeps writes atomic within a local dev server.
-function writeLocal(file, data, revision) {
+function writeLocal(file, content, revision) {
   if (readLocal(file).revision !== revision) return null
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const next = { data, revision: randomUUID() }
+  const next = { ...content, revision: randomUUID() }
   const temporary = file + '.' + next.revision + '.tmp'
   try {
     writeFileSync(temporary, JSON.stringify(next), { flag: 'wx', mode: 0o600 })
@@ -40,27 +41,34 @@ function writeLocal(file, data, revision) {
 async function readBlob() {
   const result = await get(pathname, { access: 'private', useCache: false })
   if (!result) return initial()
-  return { data: await new Response(result.stream).json(), revision: result.blob.etag }
+  const stored = await new Response(result.stream).json()
+  // The original Blob format contained the raw student data only.
+  const content = stored?.format === 2 ? { data: stored.data, auth: stored.auth } : { data: stored }
+  if (stored?.format === 2 && !validAuth(stored.auth)) throw new Error('Invalid credentials in storage')
+  return { ...content, revision: result.blob.etag }
 }
 
 export async function readData() {
   const file = localFile()
   const state = file ? readLocal(file) : await readBlob()
   if (!state.revision || !validData(state.data)) throw new Error('Invalid data in storage')
+  if (state.auth !== undefined && !validAuth(state.auth))
+    throw new Error('Invalid credentials in storage')
   return state
 }
 
-export async function saveData(data, revision) {
+export async function saveData(data, revision, auth) {
+  const content = auth ? { data, auth } : { data }
   const file = localFile()
-  if (file) return writeLocal(file, data, revision)
+  if (file) return writeLocal(file, content, revision)
   try {
-    const result = await put(pathname, JSON.stringify(data), {
+    const result = await put(pathname, JSON.stringify(auth ? { format: 2, ...content } : data), {
       access: 'private',
       addRandomSuffix: false,
       contentType: 'application/json',
       ...(revision === 'new' ? { allowOverwrite: false } : { ifMatch: revision }),
     })
-    return { data, revision: result.etag }
+    return { ...content, revision: result.etag }
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) return null
     // Two tabs may attempt to create the very first snapshot.

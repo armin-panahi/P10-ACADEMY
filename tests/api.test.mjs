@@ -1,10 +1,11 @@
 import { before, after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { Secret, TOTP } from 'otpauth'
 import handler from '../api/academy.js'
 import { sessionCookie } from '../server/auth.mjs'
 import { readData, saveData } from '../server/storage.mjs'
@@ -143,6 +144,131 @@ test('secret rotation invalidates existing sessions and missing configuration fa
   assert.equal((await request(undefined, cookie)).status, 401)
 })
 
+test('changing passwords and revoking sessions keep data private across saves and restores', async (t) => {
+  const file = process.env.P10_DATA_FILE
+  process.env.P10_DATA_FILE = join(directory, 'changed.json')
+  t.after(() => {
+    process.env.P10_DATA_FILE = file
+  })
+  const initial = await request(login)
+  const second = await request(login)
+  const newPassword = randomBytes(24).toString('hex')
+  const change = {
+    action: 'password',
+    currentPassword: login.password,
+    newPassword,
+    revision: initial.body.revision,
+  }
+  assert.equal((await request(change)).status, 401)
+  const bad = await request({ ...change, currentPassword: 'wrong' }, initial.cookie)
+  assert.equal(bad.status, 403)
+  assert.equal(bad.body.error, 'wrong_password')
+  assert.equal((await request({ ...change, newPassword: 'short' }, initial.cookie)).status, 400)
+  assert.equal((await request({ ...change, newPassword: login.password }, initial.cookie)).status, 400)
+  const changed = await request(change, initial.cookie)
+  assert.equal(changed.status, 200)
+  assert.equal(changed.body.twoFactor, false)
+  assert.deepEqual(Object.keys(changed.body).sort(), ['data', 'revision', 'twoFactor'])
+  assert.equal((await request(undefined, second.cookie)).status, 401)
+  assert.equal((await request(undefined, initial.cookie)).status, 401)
+  assert.equal((await request(login)).status, 401)
+  const saved = await request(
+    { action: 'save', revision: changed.body.revision, data, auth: {} },
+    changed.cookie,
+  )
+  assert.equal(saved.status, 200)
+  const revoke = { action: 'revoke', currentPassword: newPassword, revision: saved.body.revision }
+  assert.equal(
+    (await request({ ...revoke, revision: changed.body.revision }, changed.cookie)).status,
+    409,
+  )
+  const revoked = await request(revoke, changed.cookie)
+  assert.equal(revoked.status, 200)
+  assert.deepEqual(revoked.body.data, data)
+  assert.equal((await request(undefined, changed.cookie)).status, 401)
+  const restore = {
+    action: 'restore',
+    data: empty,
+    revision: revoked.body.revision,
+    currentPassword: newPassword,
+  }
+  assert.equal(
+    (await request({ ...restore, currentPassword: login.password }, revoked.cookie)).status,
+    403,
+  )
+  assert.equal((await request({ ...restore, data: { ...empty, auth: {} } }, revoked.cookie)).status, 400)
+  const restored = await request(restore, revoked.cookie)
+  assert.equal(restored.status, 200)
+  assert.deepEqual(restored.body.data, empty)
+  assert.equal((await request(login)).status, 401)
+  const final = await request({ ...login, password: newPassword })
+  assert.deepEqual(final.body, restored.body)
+  const stored = readFileSync(process.env.P10_DATA_FILE, 'utf8')
+  assert.ok(!stored.includes(newPassword) && !stored.includes(login.password))
+})
+
+test('two-factor enrollment requires proof, blocks replay, survives password rotation and disables on proof', async (t) => {
+  const file = process.env.P10_DATA_FILE
+  process.env.P10_DATA_FILE = join(directory, 'twofactor.json')
+  t.after(() => {
+    process.env.P10_DATA_FILE = file
+  })
+  let timestamp = Date.now()
+  t.mock.method(Date, 'now', () => timestamp)
+  const initial = await request(login)
+  const secret = new Secret({ size: 20 }).base32
+  const totp = new TOTP({ secret })
+  const activate = {
+    action: 'enable2fa',
+    secret,
+    code: totp.generate({ timestamp }),
+    revision: initial.body.revision,
+    currentPassword: login.password,
+  }
+  assert.equal((await request({ ...activate, code: '1' }, initial.cookie)).status, 403)
+  const enabled = await request(activate, initial.cookie)
+  assert.equal(enabled.status, 200)
+  assert.equal(enabled.body.twoFactor, true)
+  assert.equal((await request(undefined, initial.cookie)).status, 401)
+  assert.equal((await request(login)).status, 428)
+  assert.equal((await request({ ...login, code: activate.code })).status, 403)
+  assert.equal((await request({ ...login, code: 'invalid' })).body.error, 'wrong_code')
+  assert.ok(!readFileSync(process.env.P10_DATA_FILE, 'utf8').includes(secret))
+  timestamp += 30000
+  const challenge = { ...login, code: totp.generate({ timestamp }) }
+  const successes = await Promise.all([request(challenge), request(challenge)])
+  assert.equal(successes.filter((r) => r.status === 200).length, 1)
+  const entered = successes.find((r) => r.status === 200)
+  assert.equal(entered.body.revision, enabled.body.revision)
+  const saved = await request({ action: 'save', revision: enabled.body.revision, data }, enabled.cookie)
+  assert.equal(saved.status, 200)
+  assert.notEqual(saved.body.revision, enabled.body.revision)
+  assert.equal((await request(challenge)).status, 403)
+  const newPassword = randomBytes(24).toString('hex')
+  const changed = await request(
+    {
+      action: 'password',
+      newPassword,
+      currentPassword: login.password,
+      revision: saved.body.revision,
+    },
+    entered.cookie,
+  )
+  assert.equal(changed.body.twoFactor, true)
+  timestamp += 30000
+  const normal = { action: 'login', password: newPassword }
+  const again = await request({ ...normal, code: totp.generate({ timestamp }) })
+  assert.equal(again.status, 200)
+  const disable = { action: 'disable2fa', currentPassword: newPassword, revision: again.body.revision }
+  assert.equal((await request(disable, again.cookie)).status, 403)
+  timestamp += 30000
+  const disabled = await request({ ...disable, code: totp.generate({ timestamp }) }, again.cookie)
+  assert.equal(disabled.status, 200)
+  assert.equal(disabled.body.twoFactor, false)
+  assert.equal((await request(undefined, again.cookie)).status, 401)
+  assert.equal((await request(normal)).status, 200)
+})
+
 test('throttles repeated failed attempts', async () => {
   for (let i = 0; i < 8; i++) {
     assert.equal((await request({ ...login, password: 'bad' })).status, 401)
@@ -161,10 +287,11 @@ test('production uses private uncached Blob reads and conditional writes via SDK
   })
   assert.match(sessionCookie(), /^__Host-p10=.*; Secure$/)
   let writeHeaders
+  let stored = data
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (init.method === 'GET') {
       assert.match(String(url), /private\.blob\.vercel-storage\.com\/academy\/v1\.json\?cache=0/)
-      return Response.json(data, { headers: { etag: '"123"' } })
+      return Response.json(stored, { headers: { etag: '"123"' } })
     }
     writeHeaders = new Headers(init.headers)
     if (writeHeaders.get('x-if-match') === '"stale"') {
@@ -180,4 +307,10 @@ test('production uses private uncached Blob reads and conditional writes via SDK
   assert.equal(await saveData(data, '"stale"'), null)
   await saveData(data, 'new')
   assert.notEqual(writeHeaders.get('x-allow-overwrite'), '1')
+  const auth = { version: randomBytes(18).toString('base64url') }
+  stored = { format: 2, auth, data }
+  assert.deepEqual(await readData(), { auth, data, revision: '"123"' })
+  assert.deepEqual(await saveData(empty, '"123"', auth), { auth, data: empty, revision: '"456"' })
+  stored = { format: 2, data, auth: {} }
+  await assert.rejects(readData, /Invalid credentials/)
 })

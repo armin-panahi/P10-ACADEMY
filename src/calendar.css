@@ -1,0 +1,346 @@
+.cal {
+  --cal-surface: var(--surface, #fff);
+  --cal-good: #0d6958;
+  --cal-issue: #af392c;
+  --cal-accent: #965700;
+  container-type: inline-size;
+}
+[data-theme='dark'] .cal {
+  --cal-good: #74dbb9;
+  --cal-issue: #ffaba5;
+  --cal-accent: #ffcc7b;
+}
+.cal-tools,
+.cal-period,
+.cal-mode,
+.cal-hours,
+.cal-hours label,
+.cal-date,
+.cal-warning,
+.cal-free {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cal-tools,
+.cal-mode,
+.cal-period,
+.cal-date {
+  justify-content: space-between;
+}
+.cal-tools {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.cal-period b {
+  font-weight: 780;
+}
+.cal-period .link {
+  margin-right: 8px;
+}
+.cal-mode .segments {
+  width: 195px;
+}
+.cal-slots.link {
+  padding-inline: 10px;
+  gap: 6px;
+  border-radius: 10px;
+}
+.cal-slots[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--cal-accent);
+}
+.cal-hours {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-block: 14px;
+  gap: 8px 18px;
+}
+.cal-hours label {
+  flex-direction: row;
+  gap: 8px;
+  white-space: nowrap;
+}
+.cal-hours input {
+  min-height: 36px;
+  padding: 4px 8px;
+  max-width: 145px;
+}
+.cal-agenda {
+  display: grid;
+  grid-template-columns: minmax(168px, 22%) minmax(0, 1fr);
+  gap: 4px 22px;
+  min-height: 70px;
+  padding: 8px 0;
+  align-items: center;
+}
+.cal-agenda + .cal-agenda {
+  border-top: 1px solid var(--line);
+}
+.cal-date {
+  gap: 4px;
+}
+.cal-date button.link {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 750;
+}
+.cal-date .link[aria-current='date'] {
+  color: var(--cal-accent);
+}
+.cal-date .icon {
+  color: var(--muted);
+}
+.cal-date .icon svg {
+  width: 18px;
+}
+.cal .cal-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px;
+  min-height: 56px;
+  gap: 4px 12px;
+}
+.cal-lesson[draggable='true'] {
+  cursor: grab;
+}
+.cal-lesson[draggable='true']:active {
+  cursor: grabbing;
+}
+.cal-lesson .when {
+  max-width: none;
+  grid-column: 2;
+  grid-row: 1;
+  text-align: left;
+}
+.cal-lesson .person {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+.cal-lesson .person > b,
+.cal-lesson .person span:not(.avatar) {
+  min-width: 0;
+}
+.cal-lesson .person b {
+  font-size: 16px;
+}
+.cal-lesson .avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 17px;
+}
+.cal-grip {
+  display: none;
+  width: 17px;
+  color: var(--muted);
+}
+.cal-warning {
+  grid-column: 1/-1;
+  color: var(--cal-issue);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.cal-warning svg {
+  width: 16px;
+}
+.cal-free {
+  color: var(--cal-good);
+  font-size: 13px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  gap: 6px 12px;
+}
+.cal-free span {
+  background: color-mix(in srgb, var(--cal-good) 8%, transparent);
+  padding: 3px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.cal-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 5px;
+}
+.cal-month > span {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  padding-bottom: 5px;
+  color: var(--muted);
+}
+.cal-month button {
+  min-height: 64px;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 9px 10px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--cal-surface));
+  border-radius: 11px;
+  border: 1px solid transparent;
+  gap: 2px;
+}
+.cal-month button:hover {
+  border-color: var(--muted);
+}
+.cal-month button[aria-current='date'] b {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: #e4a032;
+  text-decoration-thickness: 3px;
+}
+.cal-month button[aria-pressed='true'] {
+  background: var(--cream);
+  border-color: #e6ac45;
+  color: var(--cal-accent);
+}
+.cal-month button > span {
+  font-size: 12px;
+  font-weight: 680;
+  align-self: flex-end;
+  color: var(--cal-good);
+  white-space: nowrap;
+}
+.cal-month button > span.cal-clash {
+  color: var(--cal-issue);
+}
+.cal [data-over='true'] {
+  outline: 2px dashed #d79428;
+  outline-offset: -2px;
+  background: var(--cream);
+  border-radius: 11px;
+}
+@media (pointer: fine) {
+  .cal .cal-lesson[draggable='true'] {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .cal-lesson[draggable='true'] .person {
+    grid-column: 2;
+  }
+  .cal-lesson[draggable='true'] .when {
+    grid-column: 3;
+  }
+  .cal-grip {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+@container (max-width:680px) {
+  .cal-mode,
+  .cal-period {
+    width: 100%;
+  }
+  .cal-period {
+    gap: 4px;
+  }
+  .cal-mode .segments {
+    width: min(65%, 240px);
+  }
+  .cal-slots.link {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .cal-agenda {
+    display: block;
+    min-height: auto;
+    padding: 8px 0;
+  }
+  .cal-entries > small {
+    padding-bottom: 4px;
+  }
+  .cal-month button {
+    align-items: center;
+    justify-content: flex-start;
+    flex-direction: column;
+    padding: 5px 2px;
+    min-height: 55px;
+    gap: 2px;
+  }
+  .cal-month button > span {
+    align-self: center;
+    min-width: 17px;
+    padding-inline: 3px;
+    border-radius: 100px;
+    font-size: 11px;
+    line-height: 16px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  .cal-month button[aria-current='date'] b {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 2px;
+  }
+  .cal-month button > span > span {
+    display: none;
+  }
+  .cal-hours label {
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
+  }
+  .cal-hours input {
+    max-width: none;
+    width: 100%;
+  }
+}
+@container (max-width:410px) {
+  .cal-tools {
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .cal-period {
+    font-size: 14px;
+  }
+  .cal-period .icon {
+    width: 30px;
+  }
+  .cal-period .link {
+    margin-right: 0;
+  }
+  .cal-mode .segments button {
+    font-size: 13px;
+  }
+  .cal-month {
+    gap: 3px;
+  }
+  .cal-month > span {
+    font-size: 10px;
+  }
+  .cal-month button {
+    font-size: 14px;
+    min-height: 50px;
+    padding-block: 4px;
+  }
+  .cal .cal-lesson {
+    padding: 8px 0;
+    gap: 4px 8px;
+  }
+  .cal-lesson .person b {
+    font-size: 14px;
+  }
+  .cal-lesson .when {
+    font-size: 13px;
+  }
+  .cal-lesson .avatar {
+    display: none;
+  }
+}
+@container (max-width:300px) {
+  .cal-period {
+    font-size: 12px;
+  }
+  .cal-mode .segments {
+    width: 60%;
+  }
+  .cal-slots.link {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .cal-month > span {
+    font-size: 9px;
+  }
+}

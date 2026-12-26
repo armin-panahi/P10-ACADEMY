@@ -22,6 +22,7 @@ export function newLesson(
     fee: s.fee,
     topic: '',
     homework: '',
+    ...(s.online ? { online: true, meeting: s.meeting ?? '' } : {}),
     status: 'planned',
   }
 }

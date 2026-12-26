@@ -34,6 +34,7 @@ function parseTime(value: string) {
 }
 
 export function StudentForm({ student, onSave, busy }: Props) {
+  const [birthday, setBirthday] = useState(student?.birthday)
   const [start, setStart] = useState(() => student?.start ?? today())
   const [fee, setFee] = useState(student ? money.format(student.fee) : '')
   const [slots, setSlots] = useState<DraftSlot[]>(
@@ -53,13 +54,18 @@ export function StudentForm({ student, onSave, busy }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    if (birthday && birthday > today()) return setError('تاریخ تولد نمی‌تواند در آینده باشد.')
     const form = event.currentTarget
     const fields = new FormData(form)
     const read = (key: string) => String(fields.get(key) ?? '').trim()
     function fail(field: string, message: string) {
       setError(message)
       const input = form.elements.namedItem(field)
-      if (input instanceof HTMLElement) input.focus()
+      if (input instanceof HTMLElement) {
+        const details = input.closest('details')
+        if (details) details.open = true
+        input.focus()
+      }
     }
 
     const name = read('name')
@@ -95,7 +101,24 @@ export function StudentForm({ student, onSave, busy }: Props) {
       schedule.push({ day: slot.day, time: parsed.time, minutes })
     }
 
+    const meeting = read('meeting')
+    if (meeting && (!URL.canParse(meeting) || new URL(meeting).protocol !== 'https:'))
+      return fail('meeting', 'لینک کلاس باید با https:// شروع شود.')
     onSave({
+      ...student,
+      birthday,
+      rates:
+        student && student.fee !== Number(amount)
+          ? [
+              ...(student.rates ?? [{ date: student.joined ?? student.start, fee: student.fee }]),
+              { date: today(), fee: Number(amount) },
+            ]
+          : student?.rates,
+      guardian: read('guardian'),
+      guardianPhone: latin(read('guardianPhone')),
+      joined: student?.joined ?? student?.start ?? start,
+      online: fields.has('online'),
+      meeting,
       id: student?.id ?? crypto.randomUUID(),
       archived: student?.archived ?? false,
       name,
@@ -162,6 +185,51 @@ export function StudentForm({ student, onSave, busy }: Props) {
             />
           </label>
         </div>
+        <details className="more-fields">
+          <summary>تولد، اطلاعات والدین و کلاس آنلاین</summary>
+          <div className="stack">
+            <label className="class-kind">
+              <input
+                type="checkbox"
+                checked={!!birthday}
+                onChange={(e) => setBirthday(e.target.checked ? today() : undefined)}
+              />
+              ثبت تاریخ تولد
+            </label>
+            {birthday && <DateField label="تاریخ تولد" value={birthday} onChange={setBirthday} />}
+            <div className="pair">
+              <label>
+                نام ولی
+                <input name="guardian" maxLength={100} defaultValue={student?.guardian} />
+              </label>
+              <label>
+                شماره تماس ولی
+                <input
+                  name="guardianPhone"
+                  type="tel"
+                  dir="ltr"
+                  maxLength={32}
+                  defaultValue={student?.guardianPhone}
+                />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" name="online" defaultChecked={student?.online} />
+              کلاس‌ها به‌صورت آنلاین برگزار می‌شوند
+            </label>
+            <label>
+              لینک کلاس
+              <input
+                dir="ltr"
+                type="url"
+                placeholder="https://"
+                name="meeting"
+                maxLength={1500}
+                defaultValue={student?.meeting}
+              />
+            </label>
+          </div>
+        </details>
         <div className="sf-schedule">
           <div className="sf-heading">
             <strong>برنامه هفتگی</strong>

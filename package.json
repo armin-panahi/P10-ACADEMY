@@ -13,6 +13,8 @@
     "@vercel/blob": "^3.0.1",
     "jalaali-js": "^1.2.8",
     "lucide-react": "^1.96.0",
+    "otpauth": "^9.6.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

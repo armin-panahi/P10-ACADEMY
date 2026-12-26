@@ -4,7 +4,9 @@ import {
   CalendarDays,
   CalendarPlus,
   ChevronLeft,
-  ChevronRight,
+  Settings as SettingsIcon,
+  Copy,
+  ExternalLink,
   Clock3,
   Home,
   LogOut,
@@ -29,10 +31,22 @@ import {
   shortDate,
   today,
   until,
-  weekStart,
+  latin,
 } from './dates'
 import { account, order, removeStudent, replace, schedule, statusLabel } from './domain'
+import { Calendar } from './Calendar'
+import { jalaliDate } from './calendar-helpers'
+import { Reports, Statement } from './Reports'
+import { LearningPanel } from './LearningPanel'
+import { countdown, remind } from './reminders'
+import { Settings, useAutoBackup, type SecurityProps } from './Settings'
 import { Brand } from './UI'
+const normalize = (v: string) =>
+  latin(v)
+    .toLowerCase()
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\s\u200c-]/g, '')
 import { StudentForm } from './StudentForm'
 import { LessonForm, PaymentForm } from './Forms'
 import { Person, Card, Modal, Empty } from './UI'
@@ -48,10 +62,10 @@ const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنب
 type Dialog =
   | { kind: 'student'; s?: Student }
   | { kind: 'payment'; s?: Student; p?: Payment }
-  | { kind: 'lesson'; s?: Student; l?: Lesson }
+  | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string }
   | { kind: 'archive' | 'remove' | 'restore'; s: Student }
 
-type Props = {
+type Props = SecurityProps & {
   data: Data
   busy: boolean
   error: string
@@ -59,13 +73,26 @@ type Props = {
   save: (data: Data) => Promise<boolean>
   logout: () => void
 }
-export default function Panel({ data, busy, error, save, logout, clear }: Props) {
+export default function Panel({ data, busy, error, save, logout, clear, secure, twoFactor }: Props) {
   const [page, setPage] = useState(0)
   const [profile, setProfile] = useState('')
   const [query, setQuery] = useState('')
-  const [week, setWeek] = useState(weekStart(today()))
+  const [settings, setSettings] = useState(false)
+  const [quick, setQuick] = useState<string>()
+  const backup = useAutoBackup(data)
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        setQuick('')
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
   const [tab, setTab] = useState(0)
   const [modal, open] = useState<Dialog>()
+  const [undo, setUndo] = useState<Data>()
   const [notice, notify] = useState('')
   const [, tick] = useState(0)
   useEffect(() => {
@@ -74,9 +101,15 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
   }, [])
   useEffect(() => {
     if (!notice) return
-    const t = setTimeout(() => notify(''), 2700)
+    const t = setTimeout(
+      () => {
+        notify('')
+        setUndo(undefined)
+      },
+      undo ? 6500 : 2700,
+    )
     return () => clearTimeout(t)
-  }, [notice])
+  }, [notice, undo])
   const active = data.students.filter((s) => !s.archived)
   const people = new Map(data.students.map((s) => [s.id, s]))
   const accounts = useMemo(() => new Map(data.students.map((s) => [s.id, account(data, s.id)])), [data])
@@ -88,6 +121,9 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
     () => schedule(data, date, addDays(date, 35)).filter((l) => l.status === 'planned'),
     [data, date],
   )
+  useEffect(() => {
+    void remind(planned).catch(() => {})
+  }, [time, planned])
   const finished = (l: Lesson) =>
     l.date === date && until(l.time, l.minutes) !== '00:00' && until(l.time, l.minutes) <= time
   const pending = planned.filter(finished)
@@ -95,11 +131,13 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
   const next = upcoming[0]
   const student = people.get(profile)
   function go(index: number, id = '') {
+    setUndo(undefined)
+    notify('')
     setPage(index)
     setProfile(id)
     setQuery('')
     setTab(0)
-    setWeek(weekStart(today()))
+    setQuick(undefined)
     clear()
     window.scrollTo(0, 0)
   }
@@ -110,6 +148,7 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
   async function commit(nextData: Data, msg: string) {
     if (await save(nextData)) {
       close()
+      setUndo(data)
       notify(msg)
     }
   }
@@ -141,6 +180,24 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
     </button>
   )
 
+  const [reminder, setReminder] = useState<string>()
+  function openReminder(s: Student, l: Lesson | undefined, debt: number) {
+    const lines = ['سلام، وقتتون بخیر.']
+    if (l)
+      lines.push('یادآوری کلاس ' + s.name + ' در روز ' + fullDate(l.date) + '، ساعت ' + range(l) + '.')
+    if (l?.online && l.meeting) lines.push(l.meeting)
+    if (debt)
+      lines.push(
+        'مانده شهریه جلسات برگزارشده ' +
+          s.name +
+          '، ' +
+          money(debt) +
+          ' است. ممنون می‌شم برای تسویه اقدام کنید.',
+      )
+    if (!debt && !l) lines.push('حساب کلاس‌های ' + s.name + ' تا امروز تسویه شده است.')
+    lines.push('با سپاس، P10 Academy')
+    setReminder(lines.join('\n'))
+  }
   function debtRow(s: Student) {
     const a = ledger(s)
     return (
@@ -148,7 +205,11 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
         <Person
           s={s}
           sub={
-            page === 3 ? fa(a.held.filter((l) => a.due(l) > 0).length) + ' جلسه تسویه‌نشده' : undefined
+            page === 3
+              ? fa(a.held.filter((l) => a.due(l) > 0).length) +
+                ' جلسه · از ' +
+                shortDate(a.held.find((l) => a.due(l) > 0)!.date)
+              : undefined
           }
         />
         <b className="debt">{money(a.debt)}</b>
@@ -167,6 +228,8 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
     )
   }
   function dashboard() {
+    const count = Number(localStorage.getItem('p10-rows')) || 4
+    const birthdays = active.filter((s) => s.birthday && shortDate(s.birthday) === shortDate(date))
     const s = next && people.get(next.studentId)
     return (
       <>
@@ -174,7 +237,7 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
           <div>
             <strong>
               <Clock3 />
-              {next ? 'کلاس بعدی' : 'برنامه کلاس‌ها'}
+              {next ? countdown(next) : 'برنامه کلاس‌ها'}
             </strong>
             <h2>{s?.name ?? (active.length ? 'کلاس نزدیکی ندارید' : 'به آکادمی خوش آمدید')}</h2>
             {next && s ? (
@@ -184,7 +247,14 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
                   <i />
                   {relative(next.date)}، ساعت {range(next)}
                 </p>
-                <button onClick={() => lesson(next)}>ثبت جلسه</button>
+                <div className="hero-controls">
+                  <button onClick={() => lesson(next)}>ثبت جلسه</button>
+                  {next.online && next.meeting && (
+                    <a href={next.meeting} target="_blank" rel="noopener noreferrer">
+                      ورود به کلاس <ExternalLink />
+                    </a>
+                  )}
+                </div>
               </>
             ) : active.length ? (
               <button onClick={() => open({ kind: 'lesson' })}>برنامه‌ریزی کلاس</button>
@@ -194,6 +264,9 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
           </div>
           <img src="/classroom.webp" alt="" />
         </section>
+        {birthdays.length > 0 && (
+          <div className="birthday">امروز تولد {birthdays.map((s) => s.name).join(' و ')} است.</div>
+        )}
         {pending.length > 0 && (
           <Card title="جلسات امروز در انتظار ثبت" icon={<Clock3 />}>
             {pending.map(agenda)}
@@ -202,13 +275,17 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
         <div className="columns">
           <Card title="کلاس‌های پیش رو" icon={<CalendarDays />} all={() => go(2)}>
             {upcoming.length ? (
-              upcoming.slice(0, 4).map(agenda)
+              upcoming.slice(0, count).map(agenda)
             ) : (
               <Empty>هنوز کلاسی در برنامه نیست.</Empty>
             )}
           </Card>
           <Card title="بدهی‌های پرداخت‌نشده" icon={<Wallet />} all={() => go(3)}>
-            {debts.length ? debts.slice(0, 4).map(debtRow) : <Empty>بدهی پرداخت‌نشده‌ای ندارید.</Empty>}
+            {debts.length ? (
+              debts.slice(0, count).map(debtRow)
+            ) : (
+              <Empty>بدهی پرداخت‌نشده‌ای ندارید.</Empty>
+            )}
           </Card>
         </div>
       </>
@@ -218,7 +295,9 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
     const list = data.students.filter(
       (s) =>
         s.archived === (page === 4) &&
-        [s.name, s.phone, s.subject].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+        normalize([s.name, s.phone, s.subject, s.guardian, s.guardianPhone].join(' ')).includes(
+          normalize(query),
+        ),
     )
     return (
       <section className="card">
@@ -249,53 +328,6 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
             </span>
           </button>
         ))}
-      </section>
-    )
-  }
-  function calendar() {
-    const rows = schedule(data, week, addDays(week, 6))
-    return (
-      <section className="card">
-        <div className="week">
-          <button className="icon" aria-label="هفته قبل" onClick={() => setWeek(addDays(week, -7))}>
-            <ChevronRight />
-          </button>
-          <b>
-            {shortDate(week)} تا {shortDate(addDays(week, 6))}{' '}
-            {new Date(addDays(week, 6)).toLocaleDateString('fa-IR', { year: 'numeric' })}
-          </b>
-          <button className="icon" aria-label="هفته بعد" onClick={() => setWeek(addDays(week, 7))}>
-            <ChevronLeft />
-          </button>
-          <button className="link" onClick={() => setWeek(weekStart(date))}>
-            این هفته
-          </button>
-        </div>
-        {Array.from({ length: 7 }, (_, i) => addDays(week, i)).map((day) => {
-          const entries = rows.filter((l) => l.date === day)
-          return (
-            <div key={day} className="calendar-day">
-              <h3 className={date === day ? 'current' : ''}>{relative(day)}</h3>
-              <div>
-                {entries.length ? (
-                  entries.map((l) => (
-                    <button key={l.id} className="row" onClick={() => lesson(l)}>
-                      <Person s={people.get(l.studentId)!} />
-                      <span className="when">
-                        {range(l)}
-                        <small className={l.status === 'held' ? 'success' : ''}>
-                          {statusLabel[l.status]}
-                        </small>
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <small>کلاسی ندارید</small>
-                )}
-              </div>
-            </div>
-          )
-        })}
       </section>
     )
   }
@@ -345,7 +377,8 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
     const cards = active.filter((s) => ledger(s).credit + ledger(s).prepaid > 0)
     return (
       <section className="card">
-        {tabs(['بدهی‌ها', 'پرداخت‌ها', 'اعتبارها'])}
+        {tabs(['بدهی‌ها', 'پرداخت‌ها', 'اعتبارها', 'گزارش‌ها'])}
+        {tab === 3 && <Reports data={data} />}
         {tab === 0 &&
           (debts.length ? (
             <>
@@ -375,6 +408,11 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
   }
   function details(s: Student) {
     const a = ledger(s)
+    const birth = s.birthday && jalaliDate(s.birthday)
+    const current = jalaliDate(date)
+    const age = birth
+      ? current.jy - birth.jy - Number(current.jm * 100 + current.jd < birth.jm * 100 + birth.jd)
+      : s.age
     const future = planned.filter((l) => l.studentId === s.id)
     const history = [...a.lessons.filter((l) => !future.some((row) => row.id === l.id))].sort((a, b) =>
       order(b, a),
@@ -409,6 +447,22 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
                 </button>
               </>
             )}
+            <Statement data={data} s={s} />
+            {!s.archived && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  openReminder(
+                    s,
+                    future.find((l) => !finished(l)),
+                    a.debt,
+                  )
+                }
+              >
+                <Copy />
+                متن یادآوری
+              </button>
+            )}
           </div>
           <div className="stats">
             <span>
@@ -426,7 +480,23 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
           </div>
         </section>
         <section className="card">
-          {tabs(['جلسات', 'پرداخت‌ها', 'مشخصات'])}
+          {tabs(['جلسات', 'پرداخت‌ها', 'آموزش', 'مشخصات'])}
+          {tab === 2 && (
+            <LearningPanel
+              s={s}
+              held={a.held}
+              edit={lesson}
+              busy={busy}
+              clear={clear}
+              error={error}
+              onSave={async (v) => {
+                setUndo(undefined)
+                const ok = await save({ ...data, students: replace(data.students, v) })
+                if (ok) notify('مسیر ذخیره شد')
+                return ok
+              }}
+            />
+          )}
           {tab === 0 &&
             (rows.length ? (
               rows.map((l) => (
@@ -435,7 +505,11 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
                     <b>{fullDate(l.date)}</b>
                     <small>{range(l)}</small>
                     {l.topic && <small>{l.topic}</small>}
-                    {l.homework && <small>تکلیف‌ {l.homework}</small>}
+                    {l.homework && (
+                      <small>
+                        {l.completed ? 'تکلیف انجام‌شده' : 'تکلیف'} · {l.homework}
+                      </small>
+                    )}
                   </span>
                   <span className="when">
                     {statusLabel[l.status]}
@@ -459,10 +533,31 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
             ) : (
               <Empty>پرداختی ثبت نشده است.</Empty>
             ))}
-          {tab === 2 && (
+          {tab === 3 && (
             <div className="info">
               <span>
-                سن<b>{s.age ? fa(s.age) : '—'}</b>
+                شروع آموزش<b>{fullDate(s.joined ?? s.start)}</b>
+              </span>
+              {s.guardian && (
+                <span>
+                  نام ولی<b>{s.guardian}</b>
+                </span>
+              )}
+              {s.guardianPhone && (
+                <span>
+                  شماره تماس ولی<b dir="ltr">{fa(s.guardianPhone)}</b>
+                </span>
+              )}
+              <span>
+                نوع کلاس<b>{s.online ? 'آنلاین' : 'حضوری'}</b>
+              </span>
+              {s.online && s.meeting && (
+                <a className="link" href={s.meeting} target="_blank" rel="noopener noreferrer">
+                  لینک کلاس <ExternalLink />
+                </a>
+              )}
+              <span>
+                سن<b>{age != null ? fa(age) : '—'}</b>
               </span>
               <span>
                 پایه تحصیلی<b>{s.grade || '—'}</b>
@@ -476,6 +571,22 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
               <span>
                 شهریه هر جلسه<b>{money(s.fee)}</b>
               </span>
+              {s.birthday && (
+                <span>
+                  تاریخ تولد<b>{fullDate(s.birthday)}</b>
+                </span>
+              )}
+              {s.rates && (
+                <details className="more-fields">
+                  <summary>تاریخچه شهریه</summary>
+                  {s.rates.map((r, i) => (
+                    <span key={i}>
+                      {fullDate(r.date)}
+                      <b>{money(r.fee)}</b>
+                    </span>
+                  ))}
+                </details>
+              )}
               {s.slots.map((t) => (
                 <span key={t.day + t.time}>
                   {days[t.day]}
@@ -532,7 +643,10 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
       )
     const props = { data, student: s, busy, save: commit }
     if (m.kind === 'lesson')
-      return wrap(m.l ? 'ثبت و ویرایش جلسه' : 'جلسه جدید', <LessonForm {...props} lesson={m.l} />)
+      return wrap(
+        m.l ? 'ثبت و ویرایش جلسه' : 'جلسه جدید',
+        <LessonForm {...props} lesson={m.l} day={m.day} />,
+      )
     if (m.kind === 'payment')
       return wrap(m.p ? 'ویرایش پرداخت' : 'ثبت پرداخت', <PaymentForm {...props} payment={m.p} />)
     const remove = m.kind === 'remove',
@@ -544,7 +658,7 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
         <strong>{s.name}</strong>
         <p>
           {remove
-            ? 'تمام مشخصات، جلسات، پرداخت‌ها، بدهی‌ها و اعتبار این دانش‌آموز برای همیشه حذف می‌شود. این کار قابل بازگشت نیست.'
+            ? 'تمام مشخصات، جلسات، پرداخت‌ها، بدهی‌ها و اعتبار این دانش‌آموز برای همیشه حذف می‌شود. این کار قابل بازگشت نیست. فایل‌های پشتیبان قبلی روی دستگاه تغییری نمی‌کنند.'
             : archive
               ? 'نام و کلاس‌های این دانش‌آموز از فهرست فعال خارج می‌شود. تمام سوابق در بایگانی باقی می‌ماند.'
               : 'پرونده و برنامه هفتگی دوباره فعال می‌شود.'}
@@ -558,6 +672,7 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
                 ? removeStudent(data, s.id)
                 : { ...data, students: replace(data.students, { ...s, archived: archive }) }
               if (await save(updated)) {
+                setUndo(undefined)
                 close()
                 go(archive ? 1 : remove ? 4 : 1, remove || archive ? '' : s.id)
                 notify(remove ? 'پرونده حذف شد' : archive ? 'پرونده بایگانی شد' : 'پرونده بازگردانی شد')
@@ -585,6 +700,17 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
             </button>
           ))}
         </nav>
+        <div className="tools">
+          <button title="جست‌وجو (Ctrl + K)" aria-label="جست‌وجوی سریع" onClick={() => setQuick('')}>
+            <Search />
+            <span>جست‌وجو</span>
+            <kbd dir="ltr">Ctrl K</kbd>
+          </button>
+          <button onClick={() => setSettings(true)} aria-label="تنظیمات">
+            <SettingsIcon />
+            <span>تنظیمات</span>
+          </button>
+        </div>
         <button className="logout" disabled={busy} onClick={logout}>
           <LogOut />
           خروج از حساب
@@ -605,21 +731,143 @@ export default function Panel({ data, busy, error, save, logout, clear }: Props)
           {!student &&
             (page < 2 ? buttonAdd : page === 2 ? buttonLesson : page === 3 ? buttonPay : null)}
         </header>
-        {error && !modal && <p role="alert">{error}</p>}
-        {student
-          ? details(student)
-          : page === 0
-            ? dashboard()
-            : page === 2
-              ? calendar()
-              : page === 3
-                ? finance()
-                : students()}
+        {error && !modal && !settings && <p role="alert">{error}</p>}
+        {backup.warning && <p role="alert">{backup.warning}</p>}
+        {student ? (
+          details(student)
+        ) : page === 0 ? (
+          dashboard()
+        ) : page === 2 ? (
+          <Calendar
+            data={data}
+            onLesson={lesson}
+            onNew={(day) => open({ kind: 'lesson', day })}
+            save={commit}
+            busy={busy}
+          />
+        ) : page === 3 ? (
+          finance()
+        ) : (
+          students()
+        )}
       </main>
+      {settings && (
+        <Settings
+          data={data}
+          secure={secure}
+          twoFactor={twoFactor}
+          error={error}
+          clear={clear}
+          busy={busy}
+          close={() => {
+            clear()
+            setSettings(false)
+          }}
+          auto={backup.auto}
+          setAuto={backup.setAuto}
+          success={(msg, restored) => {
+            setUndo(undefined)
+            setSettings(false)
+            if (restored) go(0)
+            notify(msg)
+          }}
+        />
+      )}
+      {quick !== undefined && (
+        <Modal title="جست‌وجوی سریع" error="" busy={false} close={() => setQuick(undefined)}>
+          <input
+            aria-label="جست‌وجوی سریع"
+            placeholder="نام، شماره، مبحث یا تکلیف"
+            autoFocus
+            data-search="true"
+            value={quick}
+            onChange={(e) => setQuick(e.target.value)}
+          />
+          {data.students
+            .filter((s) =>
+              normalize([s.name, s.phone, s.subject, s.guardian, s.guardianPhone].join(' ')).includes(
+                normalize(quick),
+              ),
+            )
+            .slice(0, 8)
+            .map((s) => (
+              <button className="row" key={s.id} onClick={() => visit(s)}>
+                <Person s={s} />
+                {s.archived && <small>بایگانی</small>}
+                <ChevronLeft />
+              </button>
+            ))}
+          {normalize(quick) &&
+            data.lessons
+              .filter((l) => normalize(l.topic + ' ' + l.homework).includes(normalize(quick)))
+              .slice(-6)
+              .reverse()
+              .map((l) => {
+                const s = people.get(l.studentId)!
+                return (
+                  <button
+                    className="row"
+                    key={l.id}
+                    onClick={() => {
+                      setQuick(undefined)
+                      if (s.archived) visit(s)
+                      else lesson(l)
+                    }}
+                  >
+                    <Person s={s} sub={fullDate(l.date)} />
+                    <small>{(l.topic || l.homework).slice(0, 40)}</small>
+                  </button>
+                )
+              })}
+          <small className="no-results">نتیجه‌ای پیدا نشد.</small>
+        </Modal>
+      )}
+      {reminder !== undefined && (
+        <Modal title="متن یادآوری" error="" busy={false} close={() => setReminder(undefined)}>
+          <div className="stack">
+            <textarea
+              aria-label="متن یادآوری"
+              value={reminder}
+              rows={7}
+              onChange={(e) => setReminder(e.target.value)}
+            />
+            <button
+              className="primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(reminder)
+                  setReminder(undefined)
+                  setUndo(undefined)
+                  notify('متن کپی شد')
+                } catch {
+                  ;(document.querySelector('dialog textarea') as HTMLTextAreaElement)?.select()
+                }
+              }}
+            >
+              <Copy />
+              کپی متن
+            </button>
+          </div>
+        </Modal>
+      )}
       {modal && dialog(modal)}
       {notice && (
         <div className="toast" role="status">
           {notice}
+          {undo && !modal && !settings && quick === undefined && reminder === undefined && (
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (await save(undo)) {
+                  setUndo(undefined)
+                  notify('تغییر برگردانده شد')
+                }
+              }}
+            >
+              <RotateCcw />
+              بازگردانی
+            </button>
+          )}
         </div>
       )}
     </div>

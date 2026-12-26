@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react'
 import type { Data, Lesson, Payment, Student } from './model'
 import { account, newLesson, replace, schedule, statusLabel } from './domain'
 import { addDays, amount, fa, fullDate, latin, money, nowTime, today } from './dates'
+import { conflicts } from './calendar-helpers'
 import { DateField } from './DateField'
 
 export type Save = (data: Data, message: string) => void
@@ -42,6 +43,7 @@ export function LessonForm({
   const [error, setError] = useState('')
   const [pay, setPay] = useState(false)
   const l = { ...draft, fee: amount(fee), minutes: amount(minutes) }
+  const clashes = conflicts(l, schedule(data, l.date, l.date))
   const lessons = replace(data.lessons, l)
   const balance = account({ ...data, lessons }, s.id)
   const remaining = balance.due(l)
@@ -61,6 +63,8 @@ export function LessonForm({
       return setError('مدت جلسه را طوری وارد کنید که کلاس تا پایان همین روز تمام شود.')
     if (l.status === 'held' && l.date + l.time > today() + nowTime())
       return setError('زمان شروع این کلاس هنوز نرسیده است.')
+    if (l.online && l.meeting && (!URL.canParse(l.meeting) || new URL(l.meeting).protocol !== 'https:'))
+      return setError('برای کلاس آنلاین یک لینک با https:// وارد کنید.')
     const payments = [...data.payments]
     if (pay && remaining && ['planned', 'held'].includes(l.status))
       payments.push({
@@ -112,6 +116,39 @@ export function LessonForm({
           />
         </label>
       </div>
+      {clashes.length > 0 && (
+        <p className="warning">
+          تداخل با کلاس{' '}
+          {clashes
+            .map((v) => data.students.find((s) => s.id === v.studentId)?.name + '، ساعت ' + fa(v.time))
+            .join(' و ')}
+        </p>
+      )}
+      {['planned', 'held'].includes(l.status) && (
+        <div className="class-kind">
+          <label>
+            <input
+              type="checkbox"
+              checked={!!l.online}
+              onChange={(e) =>
+                set({ ...draft, online: e.target.checked, meeting: draft.meeting ?? s.meeting ?? '' })
+              }
+            />
+            کلاس آنلاین
+          </label>
+          {l.online && (
+            <input
+              dir="ltr"
+              aria-label="لینک این جلسه"
+              type="url"
+              placeholder="https://"
+              maxLength={1500}
+              value={l.meeting ?? ''}
+              onChange={(e) => set({ ...draft, meeting: e.target.value })}
+            />
+          )}
+        </div>
+      )}
       {l.status === 'held' && (
         <>
           <label>
@@ -129,9 +166,19 @@ export function LessonForm({
               rows={2}
               maxLength={10000}
               value={l.homework}
-              onChange={(e) => set({ ...draft, homework: e.target.value })}
+              onChange={(e) => set({ ...draft, homework: e.target.value, completed: false })}
             />
           </label>
+          {l.homework.trim() && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!l.completed}
+                onChange={(e) => set({ ...draft, completed: e.target.checked })}
+              />
+              تکلیف انجام شده است
+            </label>
+          )}
         </>
       )}
       {l.status === 'held' || l.status === 'planned' ? (

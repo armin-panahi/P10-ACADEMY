@@ -73,6 +73,7 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
+    dialog.querySelector<HTMLInputElement>('[data-search]')?.focus()
     return () => dialog.close()
   }, [])
   return (

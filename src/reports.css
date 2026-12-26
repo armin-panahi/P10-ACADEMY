@@ -1,0 +1,253 @@
+.p10-reports {
+  container-type: inline-size;
+  padding: 12px 0 15px;
+}
+.p10-reports h3,
+.p10-statement caption {
+  font-size: 16px;
+  font-weight: 750;
+}
+.p10-reports small,
+.p10-statement small {
+  font-size: 13px;
+}
+.p10-reports button:disabled {
+  opacity: 0.44;
+}
+.rep-totals,
+.rep-highlights,
+.rep-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.rep-totals,
+.rep-highlights {
+  font-size: 14px;
+  color: var(--muted);
+  padding-block: 20px;
+}
+.rep-totals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rep-totals b,
+.rep-highlights b {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+  margin-top: 4px;
+}
+.rep-highlights {
+  border-block: 1px solid var(--line);
+}
+.rep-nav,
+.rep-list-head,
+.rep-line,
+.rep-letterhead,
+.p10-statement dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rep-nav {
+  justify-content: flex-start;
+  margin: 16px 0;
+}
+.rep-nav .link {
+  margin-inline-start: auto;
+}
+.rep-body > div + div {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 20px;
+}
+.rep-chart {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 96px 1fr max-content;
+  column-gap: 10px;
+}
+.rep-chart div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1/-1;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  padding: 11px 0;
+}
+.rep-chart progress {
+  border: none;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  --bar: #a0aec3;
+}
+.rep-chart div:first-child progress {
+  --bar: #e5a944;
+}
+.rep-chart progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.rep-chart progress::-webkit-progress-value {
+  background: var(--bar);
+  border-radius: 4px;
+}
+.rep-chart progress::-moz-progress-bar {
+  background: var(--bar);
+  border-radius: 4px;
+}
+.rep-line {
+  font-size: 14px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.rep-line span {
+  flex-shrink: 0;
+}
+.rep-line div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rep-line:last-child {
+  padding-bottom: 0;
+}
+.rep-letterhead {
+  border-bottom: 2px solid #e5a944;
+  padding-block: 6px 12px;
+  margin-bottom: 16px;
+}
+.rep-letterhead strong {
+  letter-spacing: 0.08em;
+}
+.p10-statement dl {
+  font-size: 14px;
+  margin-block: 14px;
+  padding: 10px 14px;
+  background: var(--cream);
+  border-radius: 12px;
+}
+.p10-statement dl div {
+  padding-block: 3px;
+}
+.p10-statement dd {
+  margin: 0;
+  font-weight: 700;
+}
+.rep-table {
+  overflow: auto;
+}
+.p10-statement table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.p10-statement caption {
+  text-align: right;
+  padding-block: 12px 6px;
+}
+.p10-statement th,
+.p10-statement td {
+  padding: 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.p10-statement th {
+  font-size: 13px;
+  color: var(--muted);
+}
+.p10-statement td small {
+  font-size: 12px;
+}
+.rep-print {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.p10-statement-print {
+  display: none;
+}
+@container (max-width:760px) {
+  .rep-body {
+    grid-template-columns: 1fr;
+  }
+  .rep-body > div + div {
+    border: 0;
+    padding: 0;
+  }
+  .rep-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rep-highlights {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .rep-totals b,
+  .rep-highlights b {
+    font-size: 16px;
+  }
+}
+@container (max-width:360px) {
+  .rep-chart {
+    grid-template-columns: 1fr;
+  }
+  .rep-chart div {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .rep-chart progress {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .rep-totals {
+    gap: 10px;
+  }
+  .rep-totals b {
+    font-size: 14px;
+  }
+}
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  html:has(.p10-statement-print),
+  body:has(.p10-statement-print) {
+    background: white !important;
+    color: #111 !important;
+    color-scheme: light;
+    overflow: visible !important;
+    --ink: #111;
+    --muted: #333;
+    --line: #bbb;
+    --cream: #fff;
+  }
+  body:has(.p10-statement-print) > :not(.p10-statement-print),
+  body:has(.p10-statement-print) dialog,
+  body:has(.p10-statement-print) dialog::backdrop {
+    display: none !important;
+  }
+  .p10-statement-print {
+    display: block;
+  }
+  .p10-statement dl {
+    padding: 0;
+    break-inside: avoid;
+  }
+  .p10-statement tr {
+    break-inside: avoid;
+  }
+  .p10-statement caption,
+  .p10-statement thead {
+    break-after: avoid;
+  }
+  .rep-table {
+    overflow: visible;
+  }
+  .p10-statement td small {
+    white-space: normal;
+  }
+}
