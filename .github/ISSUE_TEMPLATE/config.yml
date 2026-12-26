@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: گزارش خصوصی مشکل امنیتی
+    url: https://github.com/armin-panahi/P10-ACADEMY/security/advisories/new
+    about: اطلاعات آسیب‌پذیری را در گزارش عمومی منتشر نکنید.
+  - name: راهنمای پنل
+    url: https://github.com/armin-panahi/P10-ACADEMY/blob/main/docs/guide.md
+    about: راهنمای تقویم، حساب‌ها، مسیر یادگیری و بازیابی

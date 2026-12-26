@@ -2,7 +2,16 @@
   "name": "p10-academy-manager",
   "version": "1.0.0",
   "private": true,
-  "description": "P10 Academy private tutoring dashboard",
+  "description": "Persian tutoring dashboard for student records, Jalali scheduling, learning progress and payments",
+  "license": "MIT",
+  "homepage": "https://github.com/armin-panahi/P10-ACADEMY#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/armin-panahi/P10-ACADEMY.git"
+  },
+  "bugs": {
+    "url": "https://github.com/armin-panahi/P10-ACADEMY/issues"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",

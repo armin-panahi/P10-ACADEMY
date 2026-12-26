@@ -1,0 +1,19 @@
+# Security policy
+
+## Reporting privately
+
+Use [GitHub private vulnerability reporting](https://github.com/armin-panahi/P10-ACADEMY/security/advisories/new) for suspected security issues. Include the affected release or commit, the impact and a minimal reproduction with fictional data. Keep passwords, cookies, setup keys, student records, payment receipts and backup files out of reports.
+
+برای گزارش مشکلات امنیتی از [فرم خصوصی گیت‌هاب](https://github.com/armin-panahi/P10-ACADEMY/security/advisories/new) استفاده کنید. نسخه، اثر مشکل و مراحل بازتولید با اطلاعات ساختگی را بنویسید. جزئیات را در Issue یا درخواست ادغام عمومی منتشر نکنید.
+
+## Scope
+
+Report issues affecting the dashboard, session handling, access to the private API, backup and restore, and exposure of student or financial records. Check the [latest release](https://github.com/armin-panahi/P10-ACADEMY/releases/latest) and identify the version you tested. Only test on an instance you own using disposable data.
+
+## Operating a private instance
+
+- Set independent, randomly generated values for `ADMIN_PASSWORD` and `ADMIN_SECRET`. Keep them server-side. Keep development, preview and production storage separate.
+- Change the bootstrap password in the app. After this change the stored password verifier takes precedence. Keep the authenticator setup key in secure storage before enabling the second factor.
+- Use HTTPS and a private Blob store on Vercel. The development server is intended for loopback use.
+- If a session is exposed, revoke other sessions in Settings. If server configuration is exposed, rotate affected credentials and check access to the storage provider.
+- Protect exports and old backups independently. Removing a student from the live system does not remove previously downloaded copies.

@@ -1,0 +1,44 @@
+name: گزارش خطا · Bug report
+description: مشکلی را با داده‌های ساختگی بازتولید کنید.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        این گزارش عمومی است. نام، شماره تماس، رسید، فایل پشتیبان و رمز ورود را حذف کنید.
+        [مشکل امنیتی را خصوصی گزارش کنید.](https://github.com/armin-panahi/P10-ACADEMY/security/advisories/new)
+  - type: input
+    id: version
+    attributes:
+      label: نسخه یا شناسه کامیت
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: محیط اجرا
+      description: نوع دستگاه، سیستم‌عامل، مرورگر و اجرای محلی یا Vercel
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: مراحل بازتولید
+      description: با یک پرونده ساختگی، مراحل بروز خطا را به‌ترتیب بنویسید.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: نتیجه مورد انتظار و اتفاقی که افتاد
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: حریم خصوصی
+      options:
+        - label: اطلاعات واقعی و محرمانه را از متن و تصاویر حذف کرده‌ام.
+          required: true

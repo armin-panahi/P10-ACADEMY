@@ -1,0 +1,10 @@
+changelog:
+  categories:
+    - title: قابلیت‌های تازه
+      labels: [enhancement]
+    - title: رفع خطا
+      labels: [bug]
+    - title: راهنما و مستندات
+      labels: [documentation]
+    - title: سایر تغییرات
+      labels: ["*"]

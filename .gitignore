@@ -12,3 +12,8 @@ Thumbs.db
 
 .vercel/
 *.local
+
+# Private dashboard exports
+*.p10
+P10-receipts-*.csv
+P10-*.ics

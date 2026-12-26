@@ -1,0 +1,23 @@
+name: پیشنهاد قابلیت · Feature request
+description: برای بهبود کار روزمره مدرس پیشنهاد بدهید.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: چه کاری در پنل دشوار است؟
+      description: یک مثال بدون اطلاعات واقعی دانش‌آموزان بنویسید.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: چه تغییری پیشنهاد می‌کنید؟
+      description: مشخص کنید این قابلیت در کدام صفحه قرار بگیرد و چه نتیجه‌ای داشته باشد.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: از کجا می‌فهمیم مشکل حل شده است؟
