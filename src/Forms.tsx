@@ -1,0 +1,274 @@
+import { useState, type FormEvent } from 'react'
+import { Trash2 } from 'lucide-react'
+import type { Data, Lesson, Payment, Student } from './model'
+import { account, newLesson, replace, schedule, statusLabel } from './domain'
+import { addDays, amount, fa, fullDate, latin, money, nowTime, today } from './dates'
+import { DateField } from './DateField'
+
+export type Save = (data: Data, message: string) => void
+type Props = { data: Data; student: Student; save: Save; busy: boolean }
+function validNumber(n: number) {
+  return Number.isSafeInteger(n) && n >= 0 && n <= 1e12
+}
+function Toman({ value, set, label }: { value: string; set: (v: string) => void; label: string }) {
+  return (
+    <label>
+      {label} (تومان)
+      <input
+        required
+        inputMode="numeric"
+        value={value}
+        onChange={(e) => {
+          const digits = latin(e.target.value).replace(/[٬,،\s]/g, '')
+          if (/^\d{0,13}$/.test(digits)) set(digits ? (+digits).toLocaleString('fa-IR') : '')
+        }}
+      />
+    </label>
+  )
+}
+export function LessonForm({
+  student: s,
+  data,
+  save,
+  lesson,
+  busy,
+  day,
+}: { lesson?: Lesson; day?: string } & Props) {
+  const [draft, set] = useState(
+    () => lesson ?? newLesson(s, day ?? today(), s.slots[0]?.time, s.slots[0]?.minutes),
+  )
+  const [fee, setFee] = useState(draft.fee.toLocaleString('fa-IR'))
+  const [minutes, setMinutes] = useState(fa(draft.minutes))
+  const [error, setError] = useState('')
+  const [pay, setPay] = useState(false)
+  const l = { ...draft, fee: amount(fee), minutes: amount(minutes) }
+  const lessons = replace(data.lessons, l)
+  const balance = account({ ...data, lessons }, s.id)
+  const remaining = balance.due(l)
+  const update = (patch: Partial<Lesson>) => {
+    set({ ...draft, ...patch })
+    setError('')
+    setPay(false)
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!validNumber(l.fee)) return setError('مبلغ جلسه را بررسی کنید.')
+    if (
+      !Number.isInteger(l.minutes) ||
+      l.minutes < 1 ||
+      +l.time.slice(0, 2) * 60 + +l.time.slice(3) + l.minutes > 1440
+    )
+      return setError('مدت جلسه را طوری وارد کنید که کلاس تا پایان همین روز تمام شود.')
+    if (l.status === 'held' && l.date + l.time > today() + nowTime())
+      return setError('زمان شروع این کلاس هنوز نرسیده است.')
+    const payments = [...data.payments]
+    if (pay && remaining && ['planned', 'held'].includes(l.status))
+      payments.push({
+        id: crypto.randomUUID(),
+        studentId: s.id,
+        date: today(),
+        amount: remaining,
+        lessonId: l.id,
+        note: '',
+      })
+    save({ ...data, lessons, payments }, 'جلسه ذخیره شد')
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <strong>
+        {s.name} · <bdi>{s.subject}</bdi>
+      </strong>
+      <div className="segments">
+        {(['planned', 'held', 'absent', 'cancelled'] as const).map((status) => (
+          <button
+            key={status}
+            aria-pressed={status === l.status}
+            type="button"
+            onClick={() => update({ status })}
+          >
+            {status === 'planned' ? 'برنامه‌ریزی' : statusLabel[status]}
+          </button>
+        ))}
+      </div>
+      <DateField label="تاریخ جلسه" value={l.date} onChange={(date) => update({ date })} />
+      <div className="pair">
+        <label>
+          ساعت شروع
+          <input
+            type="time"
+            required
+            value={l.time}
+            onChange={(e) => update({ time: e.target.value })}
+          />
+        </label>
+        <label>
+          مدت (دقیقه)
+          <input
+            inputMode="numeric"
+            required
+            maxLength={4}
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+        </label>
+      </div>
+      {l.status === 'held' && (
+        <>
+          <label>
+            مبحث تدریس‌شده
+            <input
+              placeholder={s.subject}
+              maxLength={500}
+              value={l.topic}
+              onChange={(e) => set({ ...draft, topic: e.target.value })}
+            />
+          </label>
+          <label>
+            تکلیف
+            <textarea
+              rows={2}
+              maxLength={10000}
+              value={l.homework}
+              onChange={(e) => set({ ...draft, homework: e.target.value })}
+            />
+          </label>
+        </>
+      )}
+      {l.status === 'held' || l.status === 'planned' ? (
+        <>
+          <Toman
+            label="هزینه جلسه"
+            value={fee}
+            set={(v) => {
+              setFee(v)
+              setPay(false)
+            }}
+          />
+          {remaining ? (
+            <label className="check">
+              <input type="checkbox" checked={pay} onChange={(e) => setPay(e.target.checked)} />
+              {l.status === 'planned' ? 'ثبت پیش‌پرداخت' : 'ثبت پرداخت'} {money(remaining)}
+            </label>
+          ) : (
+            <p className="success">
+              {l.fee ? 'هزینه این جلسه پرداخت شده است.' : 'این جلسه رایگان است.'}
+            </p>
+          )}
+          {l.status === 'held' && !!remaining && !pay && (
+            <small>{money(remaining)} در بدهی این جلسه باقی می‌ماند.</small>
+          )}
+          {l.status === 'planned' && balance.credit > 0 && (
+            <small>
+              اعتبار آزاد برای جلسات بعدی‌ {money(balance.credit)} است و هنگام ثبت برگزاری محاسبه می‌شود.
+            </small>
+          )}
+        </>
+      ) : (
+        <p className="muted">
+          این جلسه هزینه ندارد و در تعداد جلسات حساب نمی‌شود. مبلغ پرداختی برای جلسه بعد می‌ماند.
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy} className="primary">
+        {busy ? 'در حال ذخیره…' : 'ذخیره جلسه'}
+      </button>
+    </form>
+  )
+}
+
+export function PaymentForm({
+  data,
+  student: s,
+  payment: p,
+  save,
+  busy,
+}: Props & { payment?: Payment }) {
+  const [target, setTarget] = useState(p?.lessonId ?? '')
+  const [date, setDate] = useState(p?.date ?? today())
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const existing = data.payments.filter((v) => v.id !== p?.id)
+  const a = account({ ...data, payments: existing }, s.id)
+  const [value, setValue] = useState((p?.amount || a.debt || s.fee || '').toLocaleString('fa-IR'))
+  const options = new Map<string, Lesson>()
+  for (const l of [...a.held, ...schedule(data, today(), addDays(today(), 55)), ...a.lessons]) {
+    if (
+      l.studentId === s.id &&
+      (l.id === p?.lessonId || (['held', 'planned'].includes(l.status) && a.due(l)))
+    )
+      options.set(l.id, l)
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!validNumber(amount(value)) || !amount(value))
+      return setError('مبلغ پرداختی باید عددی مثبت باشد.')
+    if (date > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
+    const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
+    const payment = {
+      id: p?.id ?? crypto.randomUUID(),
+      amount: amount(value),
+      studentId: s.id,
+      lessonId: target || null,
+      date,
+      note,
+    }
+    const l = options.get(target)
+    save(
+      {
+        ...data,
+        payments: [...existing, payment],
+        lessons: l ? replace(data.lessons, l) : data.lessons,
+      },
+      'پرداخت ذخیره شد',
+    )
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <strong>
+        {s.name} · بدهی فعلی {money(account(data, s.id).debt)}
+      </strong>
+      <label>
+        بابت
+        <select
+          value={target}
+          onChange={(e) => {
+            const v = e.target.value
+            setTarget(v)
+            const l = options.get(v)
+            if (!p) setValue((l ? a.due(l) : a.debt || s.fee).toLocaleString('fa-IR'))
+          }}
+        >
+          <option value="">تسویه قدیمی‌ترین بدهی‌ها و اعتبار برای آینده</option>
+          {[...options.values()].map((l) => (
+            <option key={l.id} value={l.id}>
+              {fullDate(l.date)} · {fa(l.time)} · {statusLabel[l.status]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Toman label="مبلغ پرداختی" value={value} set={setValue} />
+      <DateField label="تاریخ دریافت" value={date} onChange={setDate} />
+      <label>
+        یادداشت
+        <input maxLength={500} name="note" defaultValue={p?.note} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy} className="primary">
+        {p ? 'ذخیره تغییرات' : 'ثبت پرداخت'}
+      </button>
+      {p && (
+        <button
+          className="danger secondary"
+          disabled={busy}
+          type="button"
+          onClick={() =>
+            confirm ? save({ ...data, payments: existing }, 'پرداخت حذف شد') : setConfirm(true)
+          }
+        >
+          <Trash2 />
+          {confirm ? 'تأیید حذف پرداخت و محاسبه مجدد مانده' : 'حذف پرداخت'}
+        </button>
+      )}
+    </form>
+  )
+}

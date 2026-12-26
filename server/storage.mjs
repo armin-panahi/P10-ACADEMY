@@ -1,0 +1,70 @@
+import { get, put, BlobPreconditionFailedError } from '@vercel/blob'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { validData } from './validate.mjs'
+
+const pathname = 'academy/v1.json'
+const initial = () => ({ data: { students: [], lessons: [], payments: [] }, revision: 'new' })
+
+function localFile() {
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') return null
+  return process.env.P10_DATA_FILE || join(homedir(), '.p10-academy', 'data.json')
+}
+
+function readLocal(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return initial()
+    throw error
+  }
+}
+
+// Synchronous compare + rename keeps writes atomic within a local dev server.
+function writeLocal(file, data, revision) {
+  if (readLocal(file).revision !== revision) return null
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const next = { data, revision: randomUUID() }
+  const temporary = file + '.' + next.revision + '.tmp'
+  try {
+    writeFileSync(temporary, JSON.stringify(next), { flag: 'wx', mode: 0o600 })
+    renameSync(temporary, file)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+  return next
+}
+
+async function readBlob() {
+  const result = await get(pathname, { access: 'private', useCache: false })
+  if (!result) return initial()
+  return { data: await new Response(result.stream).json(), revision: result.blob.etag }
+}
+
+export async function readData() {
+  const file = localFile()
+  const state = file ? readLocal(file) : await readBlob()
+  if (!state.revision || !validData(state.data)) throw new Error('Invalid data in storage')
+  return state
+}
+
+export async function saveData(data, revision) {
+  const file = localFile()
+  if (file) return writeLocal(file, data, revision)
+  try {
+    const result = await put(pathname, JSON.stringify(data), {
+      access: 'private',
+      addRandomSuffix: false,
+      contentType: 'application/json',
+      ...(revision === 'new' ? { allowOverwrite: false } : { ifMatch: revision }),
+    })
+    return { data, revision: result.etag }
+  } catch (error) {
+    if (error instanceof BlobPreconditionFailedError) return null
+    // Two tabs may attempt to create the very first snapshot.
+    if (revision === 'new' && (await readBlob()).revision !== 'new') return null
+    throw error
+  }
+}

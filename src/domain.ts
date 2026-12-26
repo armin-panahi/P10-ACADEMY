@@ -1,0 +1,102 @@
+import type { Data, Student, Lesson, Payment } from './model.ts'
+import { addDays } from './dates.ts'
+
+export const order = (a: Lesson, b: Lesson) => (a.date + a.time).localeCompare(b.date + b.time)
+export const replace = <T extends { id: string }>(rows: T[], row: T) => [
+  ...rows.filter((r) => r.id !== row.id),
+  row,
+]
+export function newLesson(
+  s: Student,
+  date: string,
+  time = '16:00',
+  minutes = 90,
+  id = crypto.randomUUID() as string,
+): Lesson {
+  return {
+    id,
+    studentId: s.id,
+    date,
+    time,
+    minutes,
+    fee: s.fee,
+    topic: '',
+    homework: '',
+    status: 'planned',
+  }
+}
+
+// A stable ID based on the original time lets an exception move across weeks without regenerating the old slot.
+export function schedule(data: Data, from: string, to: string) {
+  const active = data.students.filter((s) => !s.archived)
+  const ids = new Set(active.map((s) => s.id))
+  const overridden = new Set(data.lessons.map((l) => l.id))
+  const rows = data.lessons.filter((l) => ids.has(l.studentId) && l.date >= from && l.date <= to)
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const day = new Date(d).getUTCDay()
+    for (const s of active) {
+      if (s.start > d) continue
+      for (const slot of s.slots) {
+        if (slot.day !== day) continue
+        const id = [s.id, d, slot.time].join('/')
+        if (!overridden.has(id)) rows.push(newLesson(s, d, slot.time, slot.minutes, id))
+      }
+    }
+  }
+  return rows.sort(order)
+}
+
+export function removeStudent(data: Data, id: string): Data {
+  return {
+    students: data.students.filter((s) => s.id !== id),
+    lessons: data.lessons.filter((l) => l.studentId !== id),
+    payments: data.payments.filter((p) => p.studentId !== id),
+  }
+}
+
+export function account(data: Data, id: string) {
+  const lessons = data.lessons.filter((l) => l.studentId === id).sort(order)
+  const held = lessons.filter((l) => l.status === 'held')
+  const payments = data.payments
+    .filter((p) => p.studentId === id)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const paid = new Map<string, number>()
+  const allocated = new Map<string, { lesson: Lesson; amount: number }[]>()
+  const byId = new Map(lessons.map((l) => [l.id, l]))
+  const due = (l: Lesson) => Math.max(0, l.fee - (paid.get(l.id) ?? 0))
+  function allocate(p: Payment, l: Lesson, value: number) {
+    const used = Math.min(value, due(l))
+    if (used > 0) {
+      paid.set(l.id, (paid.get(l.id) ?? 0) + used)
+      allocated.get(p.id)!.push({ lesson: l, amount: used })
+    }
+    return value - used
+  }
+  // Reserve explicit payments first. A cancelled class releases its payment for the next attended class.
+  const balances = payments.map((p) => {
+    allocated.set(p.id, [])
+    const target = p.lessonId ? byId.get(p.lessonId) : undefined
+    if (target && (target.status === 'held' || target.status === 'planned'))
+      return { p, left: allocate(p, target, p.amount), after: undefined }
+    return { p, left: p.amount, after: target }
+  })
+  let credit = 0
+  for (const entry of balances) {
+    let left = entry.left
+    for (const l of held) {
+      if (!left) break
+      if (!entry.after || order(l, entry.after) > 0) left = allocate(entry.p, l, left)
+    }
+    credit += left
+  }
+  const debt = held.reduce((n, l) => n + due(l), 0)
+  const total = payments.reduce((n, p) => n + p.amount, 0)
+  const prepaid = lessons.reduce((n, l) => n + (l.status === 'planned' ? (paid.get(l.id) ?? 0) : 0), 0)
+  return { held, payments, lessons, allocated, paid, due, debt, total, credit, prepaid }
+}
+export const statusLabel = {
+  held: 'برگزار شد',
+  absent: 'غیبت',
+  cancelled: 'لغو شد',
+  planned: 'برنامه‌ریزی‌شده',
+}
