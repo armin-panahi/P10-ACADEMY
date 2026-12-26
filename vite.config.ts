@@ -1,9 +1,18 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { writeWorker } from './scripts/pwa.mjs'
 
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    {
+      name: 'p10-offline-shell',
+      apply: 'build',
+      writeBundle({ dir }, bundle) {
+        if (!dir) throw new Error('P10 requires a build output directory')
+        writeWorker(dir, Object.keys(bundle))
+      },
+    },
     {
       name: 'p10-local-api',
       async configureServer(server) {
