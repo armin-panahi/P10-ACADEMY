@@ -12,6 +12,7 @@ import {
   Bell,
   LayoutDashboard,
   Smartphone,
+  CloudOff,
   ChevronLeft,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -21,7 +22,9 @@ import { fa, latin, today } from './dates'
 import { backupKey, encryptBackup, readBackup, type BackupKey } from './backup'
 import type { Data } from './model'
 import { requestReminder, reminderPreference } from './reminders'
-import { installApp } from './install'
+import { setTheme, usePwa } from './install'
+import { OfflineSettings, InstallGuide } from './Pwa'
+import type { Device } from './useAcademy'
 
 export type SecurityAction = 'password' | 'revoke' | 'restore' | 'enable2fa' | 'disable2fa'
 export type SecurityProps = {
@@ -29,8 +32,10 @@ export type SecurityProps = {
   secure: (action: SecurityAction, payload: object) => Promise<boolean>
 }
 type Auto = { dir: FileSystemDirectoryHandle; key: BackupKey; session: string }
-type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install'
+type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install' | 'offline'
 type Props = SecurityProps & {
+  device: Device
+  startOffline: boolean
   data: Data
   busy: boolean
   error: string
@@ -74,7 +79,8 @@ const titles = {
   restore: 'بازیابی اطلاعات',
   download: 'دانلود نسخه پشتیبان',
   auto: 'پشتیبان‌گیری خودکار',
-  install: 'نصب روی دستگاه',
+  install: 'نصب و به‌روزرسانی',
+  offline: 'دسترسی آفلاین',
 }
 const picker = (
   window as Window & {
@@ -82,6 +88,8 @@ const picker = (
   }
 ).showDirectoryPicker
 export function Settings({
+  device,
+  startOffline,
   data,
   secure,
   twoFactor,
@@ -93,7 +101,8 @@ export function Settings({
   clear,
   success,
 }: Props) {
-  const [mode, setMode] = useState<Mode>('main')
+  const [mode, setMode] = useState<Mode>(startOffline ? 'offline' : 'main')
+  const pwa = usePwa()
   const [problem, setProblem] = useState('')
   const [wait, setWait] = useState(false)
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof readBackup>>>()
@@ -139,7 +148,7 @@ export function Settings({
         const file = form.get('file')
         if (!(file instanceof File)) throw new Error('فایل پشتیبان را انتخاب کنید.')
         setPreview(await readBackup(file, password))
-      } else if (mode !== 'main' && mode !== 'install' && mode !== 'auto') {
+      } else if (mode !== 'main' && mode !== 'install' && mode !== 'offline' && mode !== 'auto') {
         if (
           mode === 'password' &&
           (field('newPassword') === field('currentPassword') || !field('newPassword').trim())
@@ -209,7 +218,7 @@ export function Settings({
             className="option"
             onClick={() => {
               const next = dark ? 'light' : 'dark'
-              document.documentElement.dataset.theme = next
+              setTheme(next)
               setDark(!dark)
               localStorage.setItem('p10-theme', next)
             }}
@@ -254,7 +263,12 @@ export function Settings({
             </select>
           </label>
           <small>یادآوری تا زمانی که پنل باز است و مرورگر اجازه اجرا می‌دهد، فعال می‌ماند.</small>
-          {item('install', Smartphone)}
+          {item(
+            'install',
+            Smartphone,
+            pwa.waiting ? 'نسخهٔ جدید' : pwa.installed ? 'نصب‌شده' : undefined,
+          )}
+          {item('offline', CloudOff, device.copy ? 'فعال' : 'خاموش')}
           <h3>امنیت حساب</h3>
           {item('password', LockKeyhole)}
           {item(twoFactor ? 'disable2fa' : 'enable2fa', ShieldCheck, twoFactor ? 'فعال' : 'خاموش')}
@@ -271,21 +285,9 @@ export function Settings({
             بازگشت به تنظیمات
           </button>
           {mode === 'install' ? (
-            <div className="stack">
-              <p>
-                در مرورگر روی گزینه نصب برنامه یا «افزودن به صفحه اصلی» بزنید. در آیفون از منوی
-                اشتراک‌گذاری Safari استفاده کنید. برای مشاهده و ثبت اطلاعات، اتصال به سرور لازم است.
-              </p>
-              <button
-                className="primary"
-                onClick={async () => {
-                  if (!(await installApp()))
-                    setProblem('نصب مستقیم در این مرورگر در دسترس نیست. از منوی مرورگر استفاده کنید.')
-                }}
-              >
-                نصب برنامه
-              </button>
-            </div>
+            <InstallGuide busy={busy} />
+          ) : mode === 'offline' ? (
+            <OfflineSettings device={device} backup={() => go('download')} />
           ) : mode === 'auto' && auto ? (
             <div className="stack">
               <p>

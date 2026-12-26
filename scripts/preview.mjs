@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { loadEnv, preview } from 'vite'
+
+// Both modes run on loopback. Only an explicit --local uses the everyday data file.
+if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+  throw new Error('Local P10 preview cannot run in production')
+}
+const { values } = parseArgs({
+  options: {
+    port: { type: 'string' },
+    local: { type: 'boolean', default: false },
+    outDir: { type: 'string', default: 'dist' },
+  },
+})
+const port = Number(values.port ?? (values.local ? 4174 : 4173))
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid preview port')
+if (!existsSync(join(values.outDir, 'sw.js'))) throw new Error('Run npm run build before preview')
+
+process.env.NODE_ENV = 'development'
+const env = loadEnv('development', process.cwd(), ['ADMIN_', 'P10_'])
+for (const [key, value] of Object.entries(env)) process.env[key] ??= value
+if (!values.local) {
+  process.env.P10_LOCAL_PREVIEW = '1'
+  process.env.P10_DATA_FILE =
+    process.env.P10_PREVIEW_DATA_FILE || join(homedir(), '.p10-academy', 'preview.json')
+} else {
+  delete process.env.P10_LOCAL_PREVIEW
+}
+const { default: api } = await import('../api/academy.js')
+const { headers } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+const common = headers.find((rule) => rule.source === '/(.*)').headers
+
+const server = await preview({
+  mode: 'development',
+  build: { outDir: values.outDir },
+  preview: {
+    host: '127.0.0.1',
+    cors: false,
+    port,
+    strictPort: true,
+    headers: Object.fromEntries(common.map(({ key, value }) => [key, value])),
+  },
+  plugins: [
+    {
+      name: 'p10-preview-api',
+      configurePreviewServer(server) {
+        server.middlewares.use('/api/academy', api)
+      },
+    },
+  ],
+})
+server.printUrls()

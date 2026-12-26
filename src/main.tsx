@@ -3,9 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles.css'
 import './upgrades.css'
-import './install'
+import { setTheme } from './install'
+import './pwa.css'
 
-document.documentElement.dataset.theme = localStorage.getItem('p10-theme') === 'dark' ? 'dark' : 'light'
+setTheme(localStorage.getItem('p10-theme') === 'dark' ? 'dark' : 'light')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

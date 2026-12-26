@@ -37,7 +37,14 @@ export async function remind(rows: Lesson[]) {
     const body = 'کلاس بعدی تا ' + fa(n) + ' دقیقه دیگر شروع می‌شود.'
     const registration =
       'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null
-    if (registration?.active) await registration.showNotification('P10 Academy', { body, tag })
+    if (registration?.active)
+      await registration.showNotification('P10 Academy', {
+        body,
+        tag,
+        icon: '/icon-192.png',
+        lang: 'fa',
+        dir: 'rtl',
+      })
     else new Notification('P10 Academy', { body, tag })
     sessionStorage.setItem(tag, '1')
   }

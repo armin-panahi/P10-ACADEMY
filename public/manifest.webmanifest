@@ -1,10 +1,58 @@
 {
-  "name":"P10 Academy | مدیریت آکادمی",
-  "short_name":"P10 Academy",
-  "lang":"fa","dir":"rtl","id":"/","start_url":"/","scope":"/","display":"standalone",
-  "theme_color":"#172341","background_color":"#fcfbf9",
-  "icons":[
-    {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
-    {"src":"/icon-512.png","sizes":"512x512","type":"image/png"}
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "P10 Academy | مدیریت کلاس‌های خصوصی",
+  "short_name": "P10 Academy",
+  "description": "برنامه‌ریزی کلاس‌ها در تقویم شمسی، پیگیری پیشرفت دانش‌آموزان و مدیریت شهریه و پرداخت‌ها در پنل خصوصی مدرس.",
+  "lang": "fa",
+  "dir": "rtl",
+  "categories": ["education", "productivity"],
+  "display": "standalone",
+  "theme_color": "#fcfbf9",
+  "background_color": "#fcfbf9",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "تقویم کلاس‌ها",
+      "short_name": "تقویم",
+      "description": "برنامهٔ کلاس‌ها را در تقویم شمسی ببینید.",
+      "url": "/?view=calendar"
+    },
+    {
+      "name": "دانش‌آموزان",
+      "description": "پروندهٔ دانش‌آموزان و روند یادگیری را بررسی کنید.",
+      "url": "/?view=students"
+    },
+    {
+      "name": "امور مالی",
+      "description": "پرداخت‌ها و مانده‌حساب‌ها را بررسی کنید.",
+      "url": "/?view=finance"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "داشبورد مدرس در حالت تیره روی موبایل با اطلاعات نمونه"
+    },
+    {
+      "src": "/screenshots/dashboard.png",
+      "sizes": "1440x960",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "کلاس‌های پیش رو و بدهی‌های باز روی رایانه با اطلاعات نمونه"
+    }
   ]
 }

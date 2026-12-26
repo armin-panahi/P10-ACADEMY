@@ -1,0 +1,31 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Explicit public assets plus Vite-emitted bundles only. No directory crawl:
+// user exports, source maps and build leftovers must never enter the shell.
+const publicFiles = [
+  'index.html',
+  'manifest.webmanifest',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'p10-mark.svg',
+  'classroom.webp',
+]
+
+export function writeWorker(directory, emittedFiles) {
+  const bundles = emittedFiles.filter((file) =>
+    /^assets\/[\w.-]+\.(js|css|woff2|webp|svg|png)$/.test(file),
+  )
+  const entries = [...publicFiles, ...bundles].sort().map((file) => {
+    const bytes = readFileSync(join(directory, file))
+    const digest = createHash('sha256').update(bytes).digest('base64')
+    return [file === 'index.html' ? '/' : '/' + file, 'sha256-' + digest]
+  })
+  const template = readFileSync(new URL('./sw.js', import.meta.url), 'utf8')
+  const source = template.replace('__SHELL_FILES__', JSON.stringify(Object.fromEntries(entries)))
+  const revision = createHash('sha256').update(source).digest('hex').slice(0, 24)
+  writeFileSync(join(directory, 'sw.js'), source.replace('__REVISION__', revision))
+}

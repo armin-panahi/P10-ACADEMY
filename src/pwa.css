@@ -1,0 +1,138 @@
+.sign-in,
+.login .stack {
+  min-width: 0;
+}
+.login .sign-in > .link {
+  align-self: center;
+}
+.pwa-guide {
+  line-height: 1.9;
+  margin-top: 10px;
+}
+.pwa-guide p,
+.pwa-guide ol {
+  font-size: 15px;
+}
+.pwa-guide ol {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.pwa-guide li + li {
+  margin-top: 7px;
+}
+.pwa-title,
+.pwa-note,
+.pwa-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pwa-title img {
+  border-radius: 14px;
+}
+.pwa-title strong {
+  font-size: 18px;
+}
+.pwa-note {
+  text-align: start;
+  font-size: 14px;
+  line-height: 1.85;
+  border-radius: 14px;
+  padding: 12px 16px;
+  color: var(--ink);
+  background: var(--cream);
+}
+.pwa-note span {
+  flex: 1;
+}
+.pwa-note button {
+  flex-shrink: 0;
+  min-height: 32px;
+}
+.pwa-note button:disabled {
+  opacity: 0.55;
+}
+.pwa-check {
+  color: #116653;
+  font-size: 14px;
+  font-weight: 650;
+}
+[data-theme='dark'] .pwa-check {
+  color: #82dec0;
+}
+.pwa-guide .secondary.danger {
+  white-space: normal;
+}
+@media screen {
+  .center {
+    padding-top: calc(24px + env(safe-area-inset-top));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    padding-left: calc(24px + env(safe-area-inset-left));
+    padding-right: calc(24px + env(safe-area-inset-right));
+  }
+  dialog {
+    max-height: calc(92dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .shell {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+  }
+}
+@media screen and (min-width: 761px) {
+  .shell {
+    padding-right: calc(var(--nav) + env(safe-area-inset-right));
+  }
+  .shell > aside {
+    top: env(safe-area-inset-top);
+    right: env(safe-area-inset-right);
+    bottom: env(safe-area-inset-bottom);
+  }
+}
+@media screen and (max-width: 760px) {
+  .shell {
+    padding-right: env(safe-area-inset-right);
+  }
+  .shell nav {
+    padding-inline: max(3px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .shell .toast {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .pwa-note {
+    gap: 8px;
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .login .art img {
+    width: min(190px, 65%);
+  }
+  .login .sign-in {
+    padding: 24px;
+  }
+  .sign-in .link {
+    min-height: 42px;
+  }
+}
+@media screen and (max-width: 380px) {
+  .center {
+    padding-inline: 12px;
+  }
+  .pwa-note svg {
+    width: 17px;
+  }
+}
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+  nav,
+  .tools {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+@media print {
+  .pwa-note {
+    display: none;
+  }
+}

@@ -41,6 +41,8 @@ import { LearningPanel } from './LearningPanel'
 import { countdown, remind } from './reminders'
 import { Settings, useAutoBackup, type SecurityProps } from './Settings'
 import { Brand } from './UI'
+import { SyncStatus } from './Pwa'
+import type { Device } from './useAcademy'
 const normalize = (v: string) =>
   latin(v)
     .toLowerCase()
@@ -66,6 +68,7 @@ type Dialog =
   | { kind: 'archive' | 'remove' | 'restore'; s: Student }
 
 type Props = SecurityProps & {
+  device: Device
   data: Data
   busy: boolean
   error: string
@@ -73,11 +76,24 @@ type Props = SecurityProps & {
   save: (data: Data) => Promise<boolean>
   logout: () => void
 }
-export default function Panel({ data, busy, error, save, logout, clear, secure, twoFactor }: Props) {
-  const [page, setPage] = useState(0)
+export default function Panel({
+  device,
+  data,
+  busy,
+  error,
+  save,
+  logout,
+  clear,
+  secure,
+  twoFactor,
+}: Props) {
+  const [page, setPage] = useState(() => {
+    const view = new URLSearchParams(location.search).get('view')
+    return view === 'calendar' ? 2 : view === 'students' ? 1 : view === 'finance' ? 3 : 0
+  })
   const [profile, setProfile] = useState('')
   const [query, setQuery] = useState('')
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState<boolean | 'offline'>(false)
   const [quick, setQuick] = useState<string>()
   const backup = useAutoBackup(data)
   useEffect(() => {
@@ -141,6 +157,20 @@ export default function Panel({ data, busy, error, save, logout, clear, secure, 
     clear()
     window.scrollTo(0, 0)
   }
+  useEffect(() => {
+    function calendar() {
+      if (!document.querySelector('dialog[open]')) go(2)
+    }
+    window.addEventListener('p10-calendar', calendar)
+    return () => window.removeEventListener('p10-calendar', calendar)
+  })
+  useEffect(() => {
+    const url = new URL(location.href)
+    const view = ['', 'students', 'calendar', 'finance'][page]
+    if (view) url.searchParams.set('view', view)
+    else url.searchParams.delete('view')
+    history.replaceState(null, '', url)
+  }, [page])
   function close() {
     open(undefined)
     clear()
@@ -713,7 +743,7 @@ export default function Panel({ data, busy, error, save, logout, clear, secure, 
         </div>
         <button className="logout" disabled={busy} onClick={logout}>
           <LogOut />
-          خروج از حساب
+          {device.copy && (device.disconnected || device.copy.pending) ? 'قفل برنامه' : 'خروج از حساب'}
         </button>
       </aside>
       <main className="workspace">
@@ -731,6 +761,7 @@ export default function Panel({ data, busy, error, save, logout, clear, secure, 
           {!student &&
             (page < 2 ? buttonAdd : page === 2 ? buttonLesson : page === 3 ? buttonPay : null)}
         </header>
+        <SyncStatus device={device} details={() => setSettings('offline')} />
         {error && !modal && !settings && <p role="alert">{error}</p>}
         {backup.warning && <p role="alert">{backup.warning}</p>}
         {student ? (
@@ -753,6 +784,8 @@ export default function Panel({ data, busy, error, save, logout, clear, secure, 
       </main>
       {settings && (
         <Settings
+          device={device}
+          startOffline={settings === 'offline'}
           data={data}
           secure={secure}
           twoFactor={twoFactor}

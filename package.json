@@ -1,6 +1,6 @@
 {
   "name": "p10-academy-manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Persian tutoring dashboard for student records, Jalali scheduling, learning progress and payments",
   "license": "MIT",
@@ -14,8 +14,11 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "preview": "node scripts/preview.mjs",
+    "start": "node scripts/preview.mjs --local",
     "build": "tsc -b && vite build",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:pwa": "node --test tests/pwa.browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^6.0.0",
@@ -33,6 +36,7 @@
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "playwright-core": "1.66.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.0"
   },

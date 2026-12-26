@@ -10,7 +10,15 @@ P10 Academy is a Persian, single-admin tutoring dashboard. It uses a Jalali cale
 
 Add a student and their weekly time slots. Move individual lessons without changing the series. Only attended lessons count toward teaching hours and fees. A cancelled or missed prepaid lesson carries credit to a later attended class. Allocate partial payments to a lesson or settle older balances first.
 
-Track topics, assignments, progress and private notes in each profile. Export scheduled lessons as ICS, receipts as CSV or an individual statement through the browser print dialog. Calendar exports are snapshots. Reminders require an open panel and browser permission.
+Track topics, assignments, progress and private notes in each profile. Export scheduled lessons as ICS, receipts as CSV or an individual statement through the browser print dialog. Calendar exports are snapshots. Reminders require notification permission and an open, unlocked panel. Selecting a reminder opens the calendar.
+
+## Installation and offline access
+
+Open the HTTPS site while online. Choose **نصب روی دستگاه** on the login screen or use the browser’s installation menu. On iPhone or iPad, use Safari’s Share menu and choose Add to Home Screen. Under **نصب و به‌روزرسانی** in Settings, check for updates and save open forms before applying an update. The service worker caches public app files and excludes API responses.
+
+On a trusted personal device, sign in from the installed app and enable **دسترسی آفلاین** in Settings with a separate password of at least 12 characters. This password alone unlocks the encrypted local copy offline. Use **قفل برنامه** to lock the app between sessions. Signing out after sync removes the local copy. Clearing site data or losing your offline password can cost you unsent edits.
+
+Reopen and unlock the app after reconnecting. Sync requires a valid server session. Sign in again if prompted and check sync status before switching devices. Account login and security changes require a connection. If both copies changed, choose **بررسی** and export an encrypted local backup before discarding local edits and loading the server copy. Reapply missing edits manually. Restoring a backup replaces the entire dataset.
 
 ## Run locally
 
@@ -21,6 +29,11 @@ node -p "require('node:crypto').randomBytes(32).toString('base64url')"
 ```
 
 Run `npm run dev` and open [the local dashboard](http://127.0.0.1:5173/). Change the initial password in Settings. Keep the authenticator setup key somewhere safe before enabling two-factor login. Local data defaults to `~/.p10-academy/data.json`.
+
+The service worker runs in built versions only. Run `npm run build`, then choose one of these local modes.
+
+- `npm start` serves the [installable app](http://127.0.0.1:4174/) using your existing local file and development login cookie.
+- `npm run preview` serves a [test instance](http://127.0.0.1:4173/) with its own session cookie and data file, defaulting to `~/.p10-academy/preview.json`. Use a separate test path for `P10_PREVIEW_DATA_FILE`. It reads development admin settings by default. To use different initial credentials, override `ADMIN_PASSWORD` and `ADMIN_SECRET` in a separate terminal before launching preview.
 
 ## Verify and deploy
 

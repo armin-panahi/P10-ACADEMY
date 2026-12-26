@@ -150,11 +150,14 @@ export async function authorize(auth, body) {
 }
 
 function signature(payload) {
-  return sign('session:' + payload + ':' + process.env.ADMIN_PASSWORD)
+  const scope = cookieName() === 'p10-preview' ? 'preview-session:' : 'session:'
+  return sign(scope + payload + ':' + process.env.ADMIN_PASSWORD)
 }
 
 function cookieName() {
-  return process.env.VERCEL || process.env.NODE_ENV === 'production' ? '__Host-p10' : 'p10'
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') return '__Host-p10'
+  // Cookies are shared across ports on loopback. Keep the two local accounts separate.
+  return process.env.P10_LOCAL_PREVIEW === '1' ? 'p10-preview' : 'p10'
 }
 
 export function sessionCookie(clear = false, auth) {

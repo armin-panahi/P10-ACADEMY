@@ -1,0 +1,49 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = (file) => readFileSync(new URL('../' + file, import.meta.url))
+const manifest = JSON.parse(read('public/manifest.webmanifest'))
+const html = read('index.html').toString()
+
+function checkPng({ src, sizes, type }) {
+  assert.match(src, /^\/[\w/-]+\.png$/)
+  assert.equal(type, 'image/png')
+  const image = read('public' + src)
+  assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(image.readUInt32BE(16) + 'x' + image.readUInt32BE(20), sizes, src)
+  return image
+}
+
+test('PWA manifest preserves the app identity and uses scoped Persian shortcuts', () => {
+  assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/)
+  assert.equal(manifest.id, '/')
+  assert.equal(manifest.start_url, '/')
+  assert.equal(manifest.scope, '/')
+  assert.equal(manifest.display, 'standalone')
+  assert.equal(manifest.lang, 'fa')
+  assert.equal(manifest.dir, 'rtl')
+  assert.deepEqual(
+    manifest.shortcuts.map((shortcut) => shortcut.url).sort(),
+    ['/?view=calendar', '/?view=finance', '/?view=students'],
+  )
+})
+
+test('install icons exist at advertised sizes and masked and iOS icons have opaque RGB backgrounds', () => {
+  for (const size of ['192x192', '512x512']) {
+    checkPng(manifest.icons.find((icon) => icon.purpose === 'any' && icon.sizes === size))
+  }
+  const masked = manifest.icons.find((icon) => icon.purpose === 'maskable')
+  assert.equal(masked.sizes, '512x512')
+  assert.equal(checkPng(masked)[25], 2) // PNG IHDR color type 2 = RGB.
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon.png"/)
+  assert.equal(checkPng({ src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' })[25], 2)
+})
+
+test('installation previews use the approved synthetic mobile and desktop screenshots', () => {
+  for (const [factor, file] of [['wide', 'dashboard'], ['narrow', 'mobile']]) {
+    const preview = manifest.screenshots.find((shot) => shot.form_factor === factor)
+    assert.ok(preview.label)
+    assert.deepEqual(checkPng(preview), read('docs/images/' + file + '.png'))
+  }
+})

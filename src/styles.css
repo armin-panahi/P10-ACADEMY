@@ -165,7 +165,7 @@ small {
   direction: ltr;
   overflow: hidden;
 }
-.login form {
+.login .sign-in {
   direction: rtl;
   padding: clamp(30px, 5vw, 64px) clamp(28px, 4vw, 48px);
 }
