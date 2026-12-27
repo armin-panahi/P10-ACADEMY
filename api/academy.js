@@ -1,6 +1,6 @@
 import { authorize, beginAttempt, sessionCookie, sessionVersion } from '../server/auth.mjs'
 import { readData, saveData } from '../server/storage.mjs'
-import { validData } from '../server/validate.mjs'
+import { sameRevision, validData } from '../server/validate.mjs'
 
 const limit = 4_000_000
 const tooLarge = Symbol('tooLarge')
@@ -91,7 +91,7 @@ export default async function handler(req, res) {
     if (!login) {
       if (typeof body.revision !== 'string' || !/^[\w".:/+=-]{1,256}$/.test(body.revision))
         return send(400, 'invalid_data')
-      if (body.revision !== publicRevision(state)) return send(409, 'conflict')
+      if (!sameRevision(body.revision, publicRevision(state))) return send(409, 'conflict')
     }
     let result = {}
     if (attempt) {

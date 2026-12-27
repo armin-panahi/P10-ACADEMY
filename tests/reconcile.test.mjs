@@ -18,3 +18,14 @@ test('reconnect after lost acknowledgement adopts matching server data without r
   assert.equal(reconciliation(local, saved, true), 'current')
   assert.equal(reconciliation(local, saved, false), 'current')
 })
+
+test('a pending offline edit from a compressed response still matches only its own version', () => {
+  const legacy = { ...local, revision: 'W/"abc"' }
+  const remote = { ...local, data: { ...local.data, payments: [] }, revision: '"abc"' }
+  assert.equal(reconciliation(legacy, remote, true), 'upload')
+  assert.equal(reconciliation(legacy, { ...remote, revision: '"new"' }, true), 'conflict')
+  assert.equal(
+    reconciliation({ ...local, revision: 'W/new' }, { ...remote, revision: 'new' }, true),
+    'conflict',
+  )
+})

@@ -1,4 +1,10 @@
 // Keep this boundary in sync with src/model.ts. Reject whole mutations on errors.
+// Older clients and encrypted offline copies may carry the weak tag of a
+// compressed response. Writes still use the storage layer's own strong ETag.
+export function sameRevision(submitted, current) {
+  return submitted === current || (current.startsWith('"') && submitted === 'W/' + current)
+}
+
 const text = (value, limit = 256) => typeof value === 'string' && value.length <= limit
 const id = (value) => text(value) && value.trim().length > 0
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max

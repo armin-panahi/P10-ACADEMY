@@ -34,6 +34,8 @@ function parseTime(value: string) {
 }
 
 export function StudentForm({ student, onSave, busy }: Props) {
+  // Keep the same identifier if the response was lost and the form is submitted again.
+  const [id] = useState(() => student?.id ?? crypto.randomUUID())
   const [birthday, setBirthday] = useState(student?.birthday)
   const [start, setStart] = useState(() => student?.start ?? today())
   const [fee, setFee] = useState(student ? money.format(student.fee) : '')
@@ -119,7 +121,7 @@ export function StudentForm({ student, onSave, busy }: Props) {
       joined: student?.joined ?? student?.start ?? start,
       online: fields.has('online'),
       meeting,
-      id: student?.id ?? crypto.randomUUID(),
+      id,
       archived: student?.archived ?? false,
       name,
       age: age ? Number(age) : null,

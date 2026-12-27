@@ -42,7 +42,7 @@ import { countdown, remind } from './reminders'
 import { Settings, useAutoBackup, type SecurityProps } from './Settings'
 import { Brand } from './UI'
 import { SyncStatus } from './Pwa'
-import type { Device } from './useAcademy'
+import type { Device, Save } from './useAcademy'
 const normalize = (v: string) =>
   latin(v)
     .toLowerCase()
@@ -73,7 +73,7 @@ type Props = SecurityProps & {
   busy: boolean
   error: string
   clear: () => void
-  save: (data: Data) => Promise<boolean>
+  save: Save
   logout: () => void
 }
 export default function Panel({
@@ -175,10 +175,14 @@ export default function Panel({
     open(undefined)
     clear()
   }
-  async function commit(nextData: Data, msg: string) {
-    if (await save(nextData)) {
+  async function commit(nextData: Data, msg: string, student?: Student) {
+    let before: Data | undefined = data
+    const onRebase = (latest?: Data) => {
+      before = latest
+    }
+    if (await save(nextData, student ? { student, onRebase } : undefined)) {
       close()
-      setUndo(data)
+      setUndo(before)
       notify(msg)
     }
   }
@@ -650,6 +654,7 @@ export default function Panel({
             void commit(
               { ...data, students: replace(data.students, row) },
               s ? 'تغییرات ذخیره شد' : 'دانش‌آموز اضافه شد',
+              s ? undefined : row,
             )
           }}
         />,

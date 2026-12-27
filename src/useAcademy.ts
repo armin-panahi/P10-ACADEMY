@@ -12,11 +12,12 @@ import {
 import { reconciliation } from './reconcile'
 import { usePwa } from './install'
 import type { SecurityAction } from './Settings'
-import type { Data } from './model'
+import type { Data, Student } from './model'
 
 const offline = Symbol('offline')
 const logoutFlag = 'p10-signing-out'
 type Fault = '' | 'offline' | 'conflict' | 'device' | 'stale'
+type Creation = { student: Student; onRebase: (before?: Data) => void }
 async function request(body?: object): Promise<Snapshot> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
@@ -67,7 +68,7 @@ function message(code: unknown) {
     case 401:
       return 'رمز عبور درست نیست.'
     case 409:
-      return 'اطلاعات در دستگاه دیگری تغییر کرده است. تغییرات را بررسی کنید.'
+      return 'اطلاعات این صفحه قدیمی است. پیش از تازه‌سازی، ورودی‌های فرم را کپی کنید.'
     case 413:
       return 'حجم اطلاعات از ظرفیت ذخیره‌سازی بیشتر است.'
     case 429:
@@ -309,13 +310,38 @@ export function useAcademy() {
       location.reload()
     })
   }
-  function save(data: Data) {
+  function save(data: Data, creation?: Creation) {
     return run(async () => {
       if (!state || (fault && fault !== 'offline'))
         throw new Error('ابتدا وضعیت همگام‌سازی را بررسی کنید.')
+      const upload = async (local?: LocalCopy) => {
+        try {
+          return await request({ action: 'save', data, revision: state.revision })
+        } catch (e) {
+          // Only a new student can be appended independently. Never replay a
+          // stale snapshot, another edit, or a queue of earlier offline changes.
+          if (e !== 409 || !creation || copy?.pending) throw e
+          const fresh = await session()
+          if (local && (await readCopy())?.id !== local.id) throw new OfflineConflict()
+          const { student, onRebase } = creation
+          const existing = fresh.data.students.find((s) => s.id === student.id)
+          if (existing) {
+            if (JSON.stringify(existing) !== JSON.stringify(student)) throw e
+            onRebase()
+            return fresh
+          }
+          const next = await request({
+            action: 'save',
+            revision: fresh.revision,
+            data: { ...fresh.data, students: [...fresh.data.students, student] },
+          })
+          onRebase(fresh.data)
+          return next
+        }
+      }
       if (!key || !copy) {
         if (disconnected) throw new Error('اتصال قطع است. بعد از اتصال، همین فرم را دوباره ذخیره کنید.')
-        await accepted(await request({ action: 'save', data, revision: state.revision }))
+        await accepted(await upload())
         return
       }
       const updated = { ...state, data }
@@ -324,7 +350,7 @@ export function useAcademy() {
       setState(updated)
       if (disconnected) return
       try {
-        const next = await request({ action: 'save', data, revision: state.revision })
+        const next = await upload(saved)
         await accepted(next, key, saved)
       } catch (e) {
         if (e === 409) setFault('conflict')
@@ -389,3 +415,4 @@ export function useAcademy() {
   }
 }
 export type Device = ReturnType<typeof useAcademy>['device']
+export type Save = ReturnType<typeof useAcademy>['save']

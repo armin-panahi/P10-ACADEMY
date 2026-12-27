@@ -278,39 +278,86 @@ test('throttles repeated failed attempts', async () => {
   assert.ok(Number(result.headers.get('retry-after')) > 0)
 })
 
-test('production uses private uncached Blob reads and conditional writes via SDK', async (t) => {
+function mockProductionBlob(t) {
   process.env.VERCEL = '1'
   delete process.env.BLOB_STORE_ID
   process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_mockstore_for_test'
   t.after(() => {
     delete process.env.VERCEL
+    delete process.env.BLOB_READ_WRITE_TOKEN
   })
-  assert.match(sessionCookie(), /^__Host-p10=.*; Secure$/)
-  let writeHeaders
-  let stored = data
+  const localFetch = globalThis.fetch
+  const blob = { stored: data, etag: '"123"', metadataEtag: '"123"', heads: 0, writes: [] }
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === origin + '/api') return localFetch(url, init)
     if (init.method === 'GET') {
+      // The SDK implements head(pathname) as a metadata GET with a url parameter.
+      const pathname = new URL(url).searchParams.get('url')
+      if (pathname !== null) {
+        assert.equal(pathname, 'academy/v1.json')
+        blob.heads++
+        return Response.json({ etag: blob.metadataEtag, pathname })
+      }
       assert.match(String(url), /private\.blob\.vercel-storage\.com\/academy\/v1\.json\?cache=0/)
-      return Response.json(stored, { headers: { etag: '"123"' } })
+      assert.equal(new Headers(init.headers).get('accept-encoding'), 'identity')
+      return Response.json(blob.stored, { headers: { etag: blob.etag } })
     }
-    writeHeaders = new Headers(init.headers)
+    assert.equal(init.method, 'PUT')
+    const writeHeaders = new Headers(init.headers)
+    blob.writes.push(writeHeaders)
     if (writeHeaders.get('x-if-match') === '"stale"') {
       return Response.json({ error: { code: 'precondition_failed' } }, { status: 412 })
     }
     return Response.json({ etag: '"456"', pathname: 'academy/v1.json' })
   })
+  return blob
+}
+
+test('production uses private uncached Blob reads and conditional writes via SDK', async (t) => {
+  const blob = mockProductionBlob(t)
+  assert.match(sessionCookie(), /^__Host-p10=.*; Secure$/)
   const current = await readData()
   assert.deepEqual(current, { data, revision: '"123"' })
+  assert.equal(blob.heads, 0)
   assert.deepEqual(await saveData(empty, current.revision), { data: empty, revision: '"456"' })
-  assert.equal(writeHeaders.get('x-if-match'), '"123"')
-  assert.equal(writeHeaders.get('x-vercel-blob-access'), 'private')
+  assert.equal(blob.writes[0].get('x-if-match'), '"123"')
+  assert.equal(blob.writes[0].get('x-vercel-blob-access'), 'private')
   assert.equal(await saveData(data, '"stale"'), null)
   await saveData(data, 'new')
-  assert.notEqual(writeHeaders.get('x-allow-overwrite'), '1')
+  assert.notEqual(blob.writes.at(-1).get('x-allow-overwrite'), '1')
   const auth = { version: randomBytes(18).toString('base64url') }
-  stored = { format: 2, auth, data }
+  blob.stored = { format: 2, auth, data }
   assert.deepEqual(await readData(), { auth, data, revision: '"123"' })
   assert.deepEqual(await saveData(empty, '"123"', auth), { auth, data: empty, revision: '"456"' })
-  stored = { format: 2, data, auth: {} }
+  blob.stored = { format: 2, data, auth: {} }
   await assert.rejects(readData, /Invalid credentials/)
+})
+
+test('a weak Blob ETag requires matching strong metadata for the same snapshot', async (t) => {
+  const blob = mockProductionBlob(t)
+  blob.etag = 'W/"123"'
+  assert.deepEqual(await readData(), { data, revision: '"123"' })
+  assert.equal(blob.heads, 1)
+  blob.metadataEtag = '"456"'
+  await assert.rejects(readData, /Blob revision changed during read/)
+  assert.equal(blob.writes.length, 0)
+})
+
+test('an older client can add a student with a matching weak ETag but cannot save stale data', async (t) => {
+  const blob = mockProductionBlob(t)
+  blob.stored = empty
+  const cookie = sessionCookie().split(';')[0]
+  const updated = { ...empty, students: data.students }
+  const save = (revision) =>
+    request({ action: 'save', revision, data: updated }, cookie, {
+      origin: origin.replace('http:', 'https:'),
+    })
+  const saved = await save('W/"123"')
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.body, { data: updated, revision: '"456"', twoFactor: false })
+  assert.equal(blob.writes[0].get('x-if-match'), '"123"')
+  const stale = await save('W/"122"')
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error, 'conflict')
+  assert.equal(blob.writes.length, 1)
 })

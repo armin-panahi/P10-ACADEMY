@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob'
+import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -39,13 +39,28 @@ function writeLocal(file, content, revision) {
 }
 
 async function readBlob() {
-  const result = await get(pathname, { access: 'private', useCache: false })
+  // Compression turns the Blob's strong ETag into W/"…", which cannot be
+  // used for If-Match. Read the original representation even for large files.
+  const result = await get(pathname, {
+    access: 'private',
+    useCache: false,
+    headers: { 'Accept-Encoding': 'identity' },
+  })
   if (!result) return initial()
   const stored = await new Response(result.stream).json()
+  let revision = result.blob.etag
+  if (revision.startsWith('W/')) {
+    // If an intermediary compressed the response anyway, only use a strong
+    // validator confirmed by Blob for this exact object, never a newer one.
+    const metadata = await head(pathname)
+    if (!metadata.etag?.startsWith('"') || revision !== 'W/' + metadata.etag)
+      throw new Error('Blob revision changed during read')
+    revision = metadata.etag
+  }
   // The original Blob format contained the raw student data only.
   const content = stored?.format === 2 ? { data: stored.data, auth: stored.auth } : { data: stored }
   if (stored?.format === 2 && !validAuth(stored.auth)) throw new Error('Invalid credentials in storage')
-  return { ...content, revision: result.blob.etag }
+  return { ...content, revision }
 }
 
 export async function readData() {
