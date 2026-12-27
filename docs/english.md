@@ -37,6 +37,8 @@ The service worker runs in built versions only. Run `npm run build`, then choose
 
 ## Verify and deploy
 
+Vercel builds production from pushes and merges to `main`. A successful production build updates the primary domain automatically. Compare the commit in [GitHub Deployments](https://github.com/armin-panahi/P10-ACADEMY/deployments) with the latest commit on `main`. [GitHub Actions](https://github.com/armin-panahi/P10-ACADEMY/actions/workflows/ci.yml) runs the test suite independently.
+
 Run `npm test` and `npm run build`. Vite builds the React application. Vercel runs the Node.js function at `/api/academy`. Connect a **private** Vercel Blob store and set both admin variables in Production. Isolate preview deployments from production data. Static hosting alone cannot provide authentication or storage.
 
 The server accepts requests up to 4,000,000 bytes. It stores a single private document with conditional writes. The encrypted backup export includes student records, lessons and payments. Restoring it replaces those records while keeping the destination login settings. Folder-based auto-backup requires a supported browser and must be re-enabled after a reload.
