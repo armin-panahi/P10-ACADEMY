@@ -176,6 +176,12 @@ small {
 .login .brand {
   align-self: flex-start;
 }
+.login .student-entry {
+  text-decoration: none;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  gap: 8px;
+}
 .login .primary {
   margin-top: 7px;
   min-height: 50px;

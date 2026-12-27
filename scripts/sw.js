@@ -42,8 +42,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   // A shortcut's query is for the router only. Do not retain it in a cache key.
-  const key =
-    request.mode === 'navigate' && isAppPath(url.pathname) ? '/' : url.pathname + url.search
+  const key = request.mode === 'navigate' && isAppPath(url.pathname) ? '/' : url.pathname + url.search
   if (!Object.hasOwn(files, key)) return
   event.respondWith(
     caches
@@ -58,7 +57,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const tabs = await self.clients.matchAll({ type: 'window' })
-      const app = tabs.find((tab) => isAppPath(new URL(tab.url).pathname))
+      const app = tabs.find((tab) => {
+        const url = new URL(tab.url)
+        return isAppPath(url.pathname) && url.searchParams.get('view') !== 'student'
+      })
       if (!app) return self.clients.openWindow('/?view=calendar')
       await app.focus()
       app.postMessage({ type: 'OPEN_CALENDAR' })

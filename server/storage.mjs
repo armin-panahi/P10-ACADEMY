@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { validData } from './validate.mjs'
 import { validAuth } from './auth.mjs'
+import { validPortal } from './student.mjs'
 
 const pathname = 'academy/v1.json'
 const initial = () => ({ data: { students: [], lessons: [], payments: [] }, revision: 'new' })
@@ -57,7 +58,11 @@ async function readBlob() {
       throw new Error('Blob revision changed during read')
     revision = metadata.etag
   }
-  // The original Blob format contained the raw student data only.
+  // Older stores contain raw records or the format 2 administrator envelope.
+  if (stored?.format === 3) {
+    if (!stored.portal) throw new Error('Missing access settings')
+    return { data: stored.data, auth: stored.auth, portal: stored.portal, revision }
+  }
   const content = stored?.format === 2 ? { data: stored.data, auth: stored.auth } : { data: stored }
   if (stored?.format === 2 && !validAuth(stored.auth)) throw new Error('Invalid credentials in storage')
   return { ...content, revision }
@@ -69,15 +74,18 @@ export async function readData() {
   if (!state.revision || !validData(state.data)) throw new Error('Invalid data in storage')
   if (state.auth !== undefined && !validAuth(state.auth))
     throw new Error('Invalid credentials in storage')
+  if (state.portal !== undefined && !validPortal(state.portal, state.data))
+    throw new Error('Invalid access settings in storage')
   return state
 }
 
-export async function saveData(data, revision, auth) {
-  const content = auth ? { data, auth } : { data }
+export async function saveData(data, revision, auth, portal) {
+  const content = { data, ...(auth && { auth }), ...(portal && { portal }) }
   const file = localFile()
   if (file) return writeLocal(file, content, revision)
   try {
-    const result = await put(pathname, JSON.stringify(auth ? { format: 2, ...content } : data), {
+    const stored = portal ? { format: 3, ...content } : auth ? { format: 2, ...content } : data
+    const result = await put(pathname, JSON.stringify(stored), {
       access: 'private',
       addRandomSuffix: false,
       contentType: 'application/json',

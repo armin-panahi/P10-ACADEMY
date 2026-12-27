@@ -6,6 +6,15 @@ const read = (file) => readFileSync(new URL('../' + file, import.meta.url))
 const manifest = JSON.parse(read('public/manifest.webmanifest'))
 const html = read('index.html').toString()
 
+test('student installs open an independent portal without teacher shortcuts', () => {
+  const student = JSON.parse(read('public/student.webmanifest'))
+  assert.equal(student.start_url, '/?view=student')
+  assert.notEqual(student.id, manifest.id)
+  assert.equal(student.dir, 'rtl')
+  assert.equal(student.shortcuts, undefined)
+  for (const icon of student.icons) checkPng(icon)
+})
+
 function checkPng({ src, sizes, type }) {
   assert.match(src, /^\/[\w/-]+\.png$/)
   assert.equal(type, 'image/png')
@@ -23,10 +32,11 @@ test('PWA manifest preserves the app identity and uses scoped Persian shortcuts'
   assert.equal(manifest.display, 'standalone')
   assert.equal(manifest.lang, 'fa')
   assert.equal(manifest.dir, 'rtl')
-  assert.deepEqual(
-    manifest.shortcuts.map((shortcut) => shortcut.url).sort(),
-    ['/?view=calendar', '/?view=finance', '/?view=students'],
-  )
+  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url).sort(), [
+    '/?view=calendar',
+    '/?view=finance',
+    '/?view=students',
+  ])
 })
 
 test('install icons exist at advertised sizes and masked and iOS icons have opaque RGB backgrounds', () => {
@@ -41,7 +51,10 @@ test('install icons exist at advertised sizes and masked and iOS icons have opaq
 })
 
 test('installation previews use the approved synthetic mobile and desktop screenshots', () => {
-  for (const [factor, file] of [['wide', 'dashboard'], ['narrow', 'mobile']]) {
+  for (const [factor, file] of [
+    ['wide', 'dashboard'],
+    ['narrow', 'mobile'],
+  ]) {
     const preview = manifest.screenshots.find((shot) => shot.form_factor === factor)
     assert.ok(preview.label)
     assert.deepEqual(checkPng(preview), read('docs/images/' + file + '.png'))

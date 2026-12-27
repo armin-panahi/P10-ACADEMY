@@ -1,10 +1,19 @@
 import { authorize, beginAttempt, sessionCookie, sessionVersion } from '../server/auth.mjs'
 import { readData, saveData } from '../server/storage.mjs'
 import { sameRevision, validData } from '../server/validate.mjs'
+import {
+  findGrant,
+  newGrant,
+  normalizeCode,
+  retainedAccess,
+  studentCookie,
+  studentSession,
+  studentView,
+} from '../server/student.mjs'
 
 const limit = 4_000_000
 const tooLarge = Symbol('tooLarge')
-const publicRevision = (state) => state.auth?.viewRevision ?? state.revision
+const publicRevision = (state) => state.portal?.revision ?? state.auth?.viewRevision ?? state.revision
 
 // Vercel parses JSON before invoking the function. Vite passes a raw Node stream.
 async function parseBody(req) {
@@ -75,10 +84,36 @@ export default async function handler(req, res) {
       }
     }
     const action = body?.action
+    // The portal has a separate cookie and no path to the admin snapshot or mutation handlers.
+    if (action === 'studentLogout') {
+      res.setHeader('Set-Cookie', studentCookie())
+      return send(200, { ok: true })
+    }
+    if (action === 'studentLogin' || action === 'studentSession') {
+      const entering = action === 'studentLogin'
+      const attempt = entering ? beginAttempt(req, 'student') : null
+      if (attempt?.retry) {
+        res.setHeader('Retry-After', attempt.retry)
+        return send(429, 'rate_limit')
+      }
+      const code = entering && normalizeCode(body.code)
+      const id = !entering && studentSession(req)
+      if (!code && !id) return send(401, 'unauthorized')
+      const { data, portal } = await readData()
+      const grants = portal?.grants ?? []
+      const grant = entering ? findGrant(grants, code) : grants.find((g) => g.id === id)
+      const view = studentView(data, grant)
+      if (!view) return send(401, 'unauthorized')
+      if (entering) {
+        attempt.success()
+        res.setHeader('Set-Cookie', studentCookie(grant))
+      }
+      return send(200, { data: view })
+    }
     const login = action === 'login'
     const version = sessionVersion(req)
     if (!login && !version) return send(401, 'unauthorized')
-    const attempt = body && action !== 'save' ? beginAttempt(req) : null
+    const attempt = body && action !== 'save' && action !== 'studentAccess' ? beginAttempt(req) : null
     if (attempt?.retry) {
       res.setHeader('Retry-After', attempt.retry)
       return send(429, 'rate_limit')
@@ -93,6 +128,32 @@ export default async function handler(req, res) {
         return send(400, 'invalid_data')
       if (!sameRevision(body.revision, publicRevision(state))) return send(409, 'conflict')
     }
+    if (action === 'studentAccess') {
+      const { studentId, operation } = body
+      if (!state.data.students.some((s) => s.id === studentId && !s.archived))
+        return send(404, 'not_found')
+      const grants = state.portal?.grants ?? []
+      const current = grants.find((g) => g.studentId === studentId)
+      const accessVersion = current?.id ?? 'disabled'
+      if (operation === 'status') return send(200, { enabled: !!current, accessVersion })
+      if (operation !== 'issue' && operation !== 'revoke') return send(400, 'invalid_data')
+      if (body.accessVersion !== accessVersion) return send(409, 'conflict')
+      const issued = operation === 'issue' ? newGrant(studentId) : null
+      const next = grants.filter((g) => g.studentId !== studentId)
+      if (issued) next.push(issued.grant)
+      // Access changes don't invalidate open teacher forms. Conditional storage
+      // writes still compare the latest physical revision, including access changes.
+      const updated = await saveData(state.data, state.revision, state.auth, {
+        grants: next,
+        revision: publicRevision(state),
+      })
+      if (!updated) return send(409, 'conflict')
+      return send(200, {
+        enabled: !!issued,
+        accessVersion: issued?.grant.id ?? 'disabled',
+        code: issued?.code,
+      })
+    }
     let result = {}
     if (attempt) {
       result = await authorize(state.auth, body)
@@ -106,7 +167,9 @@ export default async function handler(req, res) {
       const auth = result.auth ?? state.auth
       if (login) auth.viewRevision = publicRevision(state)
       else if (auth) delete auth.viewRevision
-      state = await saveData(hasData ? body.data : state.data, state.revision, auth)
+      const data = hasData ? body.data : state.data
+      const portal = action === 'restore' ? undefined : retainedAccess(state.portal, data)
+      state = await saveData(data, state.revision, auth, portal)
       if (!state) return send(409, 'conflict')
     }
     if (login || result.auth) res.setHeader('Set-Cookie', sessionCookie(false, state.auth))

@@ -74,7 +74,12 @@ test('only revisioned static files are precached, including lazy chunks and font
   assert.equal(build(), source)
   const { entries, fire } = run(source)
   await fire('install')
-  for (const file of [...emitted, 'manifest.webmanifest', 'icon-maskable-512.png']) {
+  for (const file of [
+    ...emitted,
+    'manifest.webmanifest',
+    'student.webmanifest',
+    'icon-maskable-512.png',
+  ]) {
     assert.ok(entries.has('/' + file), file)
   }
   for (const [path, { req }] of entries) {
@@ -101,7 +106,14 @@ test('offline shortcuts use the shell; API, writes and unknown URLs always bypas
       },
     })
   }
-  for (const url of ['/', '/index.html', '/?view=calendar', '/?view=students', '/?view=finance']) {
+  for (const url of [
+    '/',
+    '/index.html',
+    '/?view=calendar',
+    '/?view=students',
+    '/?view=finance',
+    '/?view=student',
+  ]) {
     assert.equal(await request(url, { mode: 'navigate' }), origin + '/')
   }
   for (const file of emitted) assert.equal(await request(file), origin + '/' + file)
@@ -129,6 +141,10 @@ test('updates wait for consent, clear only obsolete P10 shell caches and claim c
 test('reminders open the calendar or focus the existing app without navigating away', async (t) => {
   const { fire, tabs, calls } = run(fixture(t)())
   const notification = { close: () => calls.push('close') }
+  tabs.push({
+    url: origin + '/?view=student',
+    focus: () => assert.fail('teacher reminders must never focus a student portal'),
+  })
   await fire('notificationclick', { notification })
   tabs.push({
     url: origin + '/?view=students',
@@ -150,8 +166,5 @@ test('local preview accounts use separate cookies and session scope from develop
   assert.equal(sessionVersion({ headers: { cookie } }), 'initial')
   delete process.env.P10_LOCAL_PREVIEW
   assert.equal(sessionVersion({ headers: { cookie } }), null)
-  assert.equal(
-    sessionVersion({ headers: { cookie: cookie.replace('p10-preview=', 'p10=') } }),
-    null,
-  )
+  assert.equal(sessionVersion({ headers: { cookie: cookie.replace('p10-preview=', 'p10=') } }), null)
 })

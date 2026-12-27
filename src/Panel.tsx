@@ -18,6 +18,7 @@ import {
   Wallet,
   RotateCcw,
   ArrowRight,
+  GraduationCap,
 } from 'lucide-react'
 import type { Data, Student, Lesson, Payment } from './model'
 import {
@@ -50,6 +51,7 @@ const normalize = (v: string) =>
     .replace(/ك/g, 'ک')
     .replace(/[\s\u200c-]/g, '')
 import { StudentForm } from './StudentForm'
+import { StudentAccess } from './StudentAccess'
 import { LessonForm, PaymentForm } from './Forms'
 import { Person, Card, Modal, Empty } from './UI'
 
@@ -62,12 +64,14 @@ const nav = [
 ] as const
 const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
 type Dialog =
+  | { kind: 'access'; s: Student }
   | { kind: 'student'; s?: Student }
   | { kind: 'payment'; s?: Student; p?: Payment }
   | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string }
   | { kind: 'archive' | 'remove' | 'restore'; s: Student }
 
 type Props = SecurityProps & {
+  revision: string
   device: Device
   data: Data
   busy: boolean
@@ -77,6 +81,7 @@ type Props = SecurityProps & {
   logout: () => void
 }
 export default function Panel({
+  revision,
   device,
   data,
   busy,
@@ -475,6 +480,10 @@ export default function Panel({
                   <Pencil />
                   ویرایش
                 </button>
+                <button className="secondary" onClick={() => open({ kind: 'access', s })}>
+                  <GraduationCap />
+                  پنل دانش‌آموز
+                </button>
                 <button className="secondary" onClick={() => open({ kind: 'archive', s })}>
                   <Archive />
                   بایگانی
@@ -642,6 +651,14 @@ export default function Panel({
       )
     }
     const s = m.s
+    if (m.kind === 'access') {
+      if (device.fault || device.copy?.pending || busy)
+        return wrap(
+          'پنل دانش‌آموز',
+          <p>برای مدیریت دسترسی، ابتدا به اینترنت وصل شوید و تغییرات را همگام کنید.</p>,
+        )
+      return <StudentAccess student={m.s} revision={revision} close={close} />
+    }
     if (m.kind === 'student')
       return wrap(
         s ? 'ویرایش دانش‌آموز' : 'افزودن دانش‌آموز',
@@ -694,8 +711,8 @@ export default function Panel({
           {remove
             ? 'تمام مشخصات، جلسات، پرداخت‌ها، بدهی‌ها و اعتبار این دانش‌آموز برای همیشه حذف می‌شود. این کار قابل بازگشت نیست. فایل‌های پشتیبان قبلی روی دستگاه تغییری نمی‌کنند.'
             : archive
-              ? 'نام و کلاس‌های این دانش‌آموز از فهرست فعال خارج می‌شود. تمام سوابق در بایگانی باقی می‌ماند.'
-              : 'پرونده و برنامه هفتگی دوباره فعال می‌شود.'}
+              ? 'پرونده و سوابق حفظ می‌شوند. کلاس‌ها از برنامه پنهان و دسترسی دانش‌آموز پس از همگام‌سازی لغو می‌شود.'
+              : 'پرونده و برنامهٔ هفتگی دوباره فعال می‌شود. برای ورود دانش‌آموز باید کد جدید صادر کنید.'}
         </p>
         <div className="pair">
           <button

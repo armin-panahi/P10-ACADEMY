@@ -73,8 +73,10 @@ function validStep(secret, code, lastStep) {
 }
 
 // Limit expensive work before reading private storage. Only trust the platform's client IP on Vercel.
-export function beginAttempt(req) {
-  const key = (process.env.VERCEL && req.headers['x-vercel-forwarded-for']) || req.socket.remoteAddress
+export function beginAttempt(req, scope = 'admin') {
+  const address =
+    (process.env.VERCEL && req.headers['x-vercel-forwarded-for']) || req.socket?.remoteAddress
+  const key = scope + ':' + (address || 'unknown')
   const now = Date.now()
   const entry = failures.get(key)
   const count = entry && now < entry.until ? entry : { attempts: 0, until: now + attemptWindow }

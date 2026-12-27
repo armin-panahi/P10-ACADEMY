@@ -8,6 +8,8 @@ P10 Academy is a Persian, single-admin tutoring dashboard. It uses a Jalali cale
 
 ## Daily workflow
 
+To grant read-only access, open an active student profile and choose **پنل دانش‌آموز**. Issue an individual code and share it privately with the student, separately from the **/?view=student** URL. The portal shows their own schedule, online classes, homework, learning topics and account history. Personal contact details, private learning notes and payment notes are excluded. Rotation, revocation, archiving and full backup restoration invalidate the affected codes and sessions. Student records require an online connection.
+
 Add a student and their weekly time slots. Move individual lessons without changing the series. Only attended lessons count toward teaching hours and fees. A cancelled or missed prepaid lesson carries credit to a later attended class. Allocate partial payments to a lesson or settle older balances first.
 
 Track topics, assignments, progress and private notes in each profile. Export scheduled lessons as ICS, receipts as CSV or an individual statement through the browser print dialog. Calendar exports are snapshots. Reminders require notification permission and an open, unlocked panel. Selecting a reminder opens the calendar.

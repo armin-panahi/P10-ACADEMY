@@ -1,13 +1,30 @@
 import { lazy, Suspense, useState } from 'react'
-import { Eye, EyeOff, LockKeyhole, ArrowLeft, WifiOff, RefreshCw } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, ArrowLeft, WifiOff, RefreshCw, GraduationCap } from 'lucide-react'
 import { latin } from './dates'
 import { Brand } from './UI'
 import { useAcademy } from './useAcademy'
 import { InstallLink, savedTime } from './Pwa'
 
 const Panel = lazy(() => import('./Panel'))
+const StudentPortal = lazy(() => import('./StudentPortal'))
 
 export default function App() {
+  if (new URLSearchParams(location.search).get('view') === 'student')
+    return (
+      <Suspense
+        fallback={
+          <main className="center">
+            <Brand />
+          </main>
+        }
+      >
+        <StudentPortal />
+      </Suspense>
+    )
+  return <TeacherApp />
+}
+
+function TeacherApp() {
   const {
     state,
     freshLogin,
@@ -35,6 +52,7 @@ export default function App() {
       <Suspense fallback={spinner}>
         <Panel
           twoFactor={state.twoFactor}
+          revision={state.revision}
           secure={secure}
           data={state.data}
           busy={busy}
@@ -206,6 +224,9 @@ export default function App() {
               </button>
             </form>
           )}
+          <a className="link student-entry" href="/?view=student">
+            <GraduationCap /> ورود به پنل دانش‌آموز
+          </a>
           <InstallLink busy={busy} />
         </div>
       </article>

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 const publicFiles = [
   'index.html',
   'manifest.webmanifest',
+  'student.webmanifest',
   'apple-touch-icon.png',
   'icon-192.png',
   'icon-512.png',

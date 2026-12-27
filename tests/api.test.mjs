@@ -369,6 +369,85 @@ test('an older client can add a student with a matching weak ETag but cannot sav
   assert.equal(blob.writes.length, 1)
 })
 
+for (const withAuth of [false, true]) {
+  test(`student grants round-trip in private Blob storage ${withAuth ? 'with' : 'without'} admin credentials`, async (t) => {
+    const blob = mockProductionBlob(t)
+    const auth = withAuth
+      ? {
+          version: randomBytes(18).toString('base64url'),
+          password: randomBytes(18).toString('base64url') + '.' + randomBytes(32).toString('base64url'),
+          viewRevision: '"before-otp"',
+        }
+      : undefined
+    if (auth) blob.stored = { format: 2, auth, data }
+    const admin = sessionCookie(false, auth).split(';')[0]
+    const send = (body, cookie = admin) =>
+      request(body, cookie, { origin: origin.replace('http:', 'https:') })
+    const original = (await send()).body
+    const revision = auth?.viewRevision ?? blob.metadataEtag
+    assert.deepEqual(original, { data, revision, twoFactor: false })
+    const access = { action: 'studentAccess', studentId: 's1', revision }
+    const status = await send({ ...access, operation: 'status' })
+    const issued = await send({
+      ...access,
+      operation: 'issue',
+      accessVersion: status.body.accessVersion,
+    })
+    assert.equal(issued.status, 200)
+    assert.equal(blob.stored.format, 3)
+    assert.equal(blob.writes[0].get('x-if-match'), '"123"')
+    assert.equal(blob.writes[0].get('x-vercel-blob-access'), 'private')
+    const stored = await readData()
+    assert.deepEqual(stored.auth, auth)
+    assert.equal(stored.portal.revision, revision)
+    assert.equal(stored.portal.grants.length, 1)
+    assert.equal(stored.portal.grants[0].studentId, 's1')
+    const { code, accessVersion } = issued.body
+    assert.ok(!JSON.stringify(blob.stored).includes(code.replaceAll('-', '')))
+    assert.ok(!JSON.stringify(blob.stored).includes(code))
+    assert.deepEqual((await send()).body, original)
+
+    const student = await send({ action: 'studentLogin', code }, '')
+    assert.equal(student.status, 200)
+    assert.match(student.headers.get('set-cookie'), /^__Host-p10-student=.*; Secure$/)
+    const updated = { ...data, lessons: [{ ...data.lessons[0], homework: 'New exercise' }] }
+    const saved = await send({ action: 'save', revision, data: updated })
+    assert.equal(saved.status, 200)
+    assert.equal(blob.writes[1].get('x-if-match'), stored.revision)
+    assert.deepEqual(saved.body, { data: updated, revision: blob.metadataEtag, twoFactor: false })
+    assert.deepEqual(blob.stored.portal.grants, stored.portal.grants)
+    const session = () => send({ action: 'studentSession' }, student.cookie)
+    const current = await session()
+    assert.equal(current.body.data.lessons[0].homework, 'New exercise')
+    for (const result of [student, current]) {
+      assert.doesNotMatch(
+        JSON.stringify(result.body),
+        /"(?:portal|auth|grants|digest|password|code|accessVersion)":/,
+      )
+    }
+
+    const revoked = await send({
+      ...access,
+      revision: saved.body.revision,
+      operation: 'revoke',
+      accessVersion,
+    })
+    assert.equal(revoked.status, 200)
+    assert.equal(revoked.body.enabled, false)
+    assert.deepEqual((await readData()).portal.grants, [])
+    assert.equal((await session()).status, 401)
+    assert.equal((await send({ action: 'studentLogin', code }, '')).status, 401)
+    assert.deepEqual((await send()).body, saved.body)
+    // Once the last grant is revoked, the next data save can drop the empty envelope.
+    const final = await send({ action: 'save', revision: saved.body.revision, data })
+    assert.equal(final.status, 200)
+    assert.deepEqual(
+      blob.stored,
+      auth ? { format: 2, auth: { version: auth.version, password: auth.password }, data } : data,
+    )
+  })
+}
+
 for (const weak of [false, true]) {
   test(`student edits, lessons and payments round-trip with ${weak ? 'weak' : 'strong'} Blob reads`, async (t) => {
     const blob = mockProductionBlob(t)

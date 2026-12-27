@@ -342,6 +342,108 @@ test(
 )
 
 test(
+  'student portal isolates a mobile session, leaves no API cache and honors access revocation',
+  { timeout: 90000 },
+  async (t) => {
+    const { base, browser, p } = await preview(t, '4294')
+    const student = 'آراد نمونه'
+    const other = 'مینا نمونه'
+    await saveStudent(await studentDraft(p, student))
+    await saveStudent(await studentDraft(p, other))
+    await p.getByText(student, { exact: true }).click()
+    await heldLessonDraft(p, 'توابع')
+    await p.locator('dialog textarea').fill('تمرین توابع')
+    await saveDialog(p, 'ذخیره جلسه')
+    await click(p, 'پنل دانش‌آموز')
+    await click(p, 'فعال‌سازی پنل')
+    const code = await p.locator('dialog .student-access code').innerText()
+    assert.ok(code.length > 0)
+    await click(p, 'بستن')
+
+    const device = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    device.setDefaultTimeout(15000)
+    const page = await device.newPage()
+    let adminReads = 0
+    device.on('request', (request) => {
+      if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/academy') adminReads++
+    })
+    const input = page.locator('input[name=studentCode]')
+    const shell = page.locator('.sp-shell')
+    const enter = async () => {
+      await input.waitFor()
+      // Avoid logging the private code in a Playwright fill failure.
+      await input.fill(code).catch(() => assert.fail('Unable to enter the student code'))
+      const response = page.waitForResponse(
+        (r) =>
+          r.url() === base + '/api/academy' &&
+          r.request().method() === 'POST' &&
+          r.request().postDataJSON().action === 'studentLogin',
+      )
+      await click(page, 'ورود')
+      const result = await response
+      assert.equal(result.status(), 200)
+      const payload = await result.json()
+      assert.equal(payload.data.students.length, 1)
+      assert.equal(payload.data.students[0].name, student)
+      assert.equal(JSON.stringify(payload).includes(other), false)
+      await shell.filter({ hasText: student }).waitFor()
+      assert.equal(page.url().includes(code), false)
+      await verifyLayout(page)
+    }
+    await page.goto(base + '/?view=student')
+    await input.waitFor()
+    assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'), '/student.webmanifest')
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    await verifyLayout(page)
+    await enter()
+    for (const tab of ['کلاس‌ها', 'تکالیف', 'پیشرفت', 'مالی']) {
+      await click(page, tab)
+      if (tab === 'تکالیف') {
+        await page.getByText('تمرین توابع', { exact: true }).click()
+        await page.locator('dialog').getByText('تمرین توابع', { exact: true }).waitFor()
+        await click(page, 'بستن')
+      }
+      if (tab === 'مالی') await page.getByText('مانده بدهی', { exact: true }).waitFor()
+      assert.equal((await shell.innerText()).includes(other), false)
+      await verifyLayout(page)
+    }
+    await click(page, 'خروج')
+    await input.waitFor()
+    await enter()
+    await device.setOffline(true)
+    await shell.waitFor({ state: 'hidden' })
+    assert.equal((await page.locator('body').innerText()).includes(student), false)
+    await device.setOffline(false)
+    await shell.filter({ hasText: student }).waitFor()
+    const persisted = await page.evaluate(async () => ({
+      local: JSON.stringify(localStorage),
+      session: JSON.stringify(sessionStorage),
+      databases: (await indexedDB.databases()).map((db) => db.name),
+    }))
+    assert.equal(persisted.databases.includes('p10-academy-offline'), false)
+    for (const storage of [persisted.local, persisted.session]) {
+      assert.equal(storage.includes(student) || storage.includes(code), false)
+    }
+    await click(p, 'پنل دانش‌آموز')
+    await click(p, 'لغو دسترسی')
+    await click(p, 'تأیید لغو دسترسی')
+    await p.locator('dialog').getByText('غیرفعال', { exact: true }).waitFor()
+    await page.reload()
+    await input.waitFor()
+    assert.equal((await page.locator('body').innerText()).includes(student), false)
+    assert.equal(adminReads, 0)
+    const cachedApi = await page.evaluate(async () => {
+      for (const key of await caches.keys()) {
+        const entries = await (await caches.open(key)).keys()
+        if (entries.some((request) => new URL(request.url).pathname.startsWith('/api/'))) return true
+      }
+      return false
+    })
+    assert.equal(cachedApi, false)
+  },
+)
+
+test(
   'installed shell survives network loss, keeps edits private and prevents stale overwrites',
   { timeout: 100000 },
   async (t) => {

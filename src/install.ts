@@ -91,6 +91,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   sw.addEventListener('message', (e) => {
     if (e.data?.type === 'OPEN_CALENDAR') {
       const url = new URL(location.href)
+      if (url.searchParams.get('view') === 'student') return
       url.searchParams.set('view', 'calendar')
       history.replaceState(null, '', url)
       window.dispatchEvent(new Event('p10-calendar'))
