@@ -42,6 +42,7 @@ export function LessonForm({
   const [minutes, setMinutes] = useState(fa(draft.minutes))
   const [error, setError] = useState('')
   const [pay, setPay] = useState(false)
+  const [paymentId] = useState(() => crypto.randomUUID())
   const l = { ...draft, fee: amount(fee), minutes: amount(minutes) }
   const clashes = conflicts(l, schedule(data, l.date, l.date))
   const lessons = replace(data.lessons, l)
@@ -54,6 +55,7 @@ export function LessonForm({
   }
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (busy) return
     if (!validNumber(l.fee)) return setError('مبلغ جلسه را بررسی کنید.')
     if (
       !Number.isInteger(l.minutes) ||
@@ -68,7 +70,7 @@ export function LessonForm({
     const payments = [...data.payments]
     if (pay && remaining && ['planned', 'held'].includes(l.status))
       payments.push({
-        id: crypto.randomUUID(),
+        id: paymentId,
         studentId: s.id,
         date: today(),
         amount: remaining,
@@ -78,7 +80,7 @@ export function LessonForm({
     save({ ...data, lessons, payments }, 'جلسه ذخیره شد')
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit} inert={busy}>
       <strong>
         {s.name} · <bdi>{s.subject}</bdi>
       </strong>
@@ -230,6 +232,7 @@ export function PaymentForm({
   save,
   busy,
 }: Props & { payment?: Payment }) {
+  const [id] = useState(() => p?.id ?? crypto.randomUUID())
   const [target, setTarget] = useState(p?.lessonId ?? '')
   const [date, setDate] = useState(p?.date ?? today())
   const [error, setError] = useState('')
@@ -247,12 +250,13 @@ export function PaymentForm({
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (busy) return
     if (!validNumber(amount(value)) || !amount(value))
       return setError('مبلغ پرداختی باید عددی مثبت باشد.')
     if (date > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
     const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
     const payment = {
-      id: p?.id ?? crypto.randomUUID(),
+      id,
       amount: amount(value),
       studentId: s.id,
       lessonId: target || null,
@@ -263,14 +267,16 @@ export function PaymentForm({
     save(
       {
         ...data,
-        payments: [...existing, payment],
-        lessons: l ? replace(data.lessons, l) : data.lessons,
+        payments: p
+          ? data.payments.map((row) => (row.id === id ? payment : row))
+          : [...existing, payment],
+        lessons: l && !data.lessons.some((row) => row.id === l.id) ? [...data.lessons, l] : data.lessons,
       },
       'پرداخت ذخیره شد',
     )
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit} inert={busy}>
       <strong>
         {s.name} · بدهی فعلی {money(account(data, s.id).debt)}
       </strong>

@@ -305,10 +305,14 @@ function mockProductionBlob(t) {
     assert.equal(init.method, 'PUT')
     const writeHeaders = new Headers(init.headers)
     blob.writes.push(writeHeaders)
-    if (writeHeaders.get('x-if-match') === '"stale"') {
+    const payload = await new Response(init.body).json()
+    if (writeHeaders.get('x-if-match') !== blob.metadataEtag) {
       return Response.json({ error: { code: 'precondition_failed' } }, { status: 412 })
     }
-    return Response.json({ etag: '"456"', pathname: 'academy/v1.json' })
+    blob.stored = payload
+    blob.metadataEtag = '"write-' + blob.writes.length + '"'
+    blob.etag = (blob.etag.startsWith('W/') ? 'W/' : '') + blob.metadataEtag
+    return Response.json({ etag: blob.metadataEtag, pathname: 'academy/v1.json' })
   })
   return blob
 }
@@ -319,16 +323,19 @@ test('production uses private uncached Blob reads and conditional writes via SDK
   const current = await readData()
   assert.deepEqual(current, { data, revision: '"123"' })
   assert.equal(blob.heads, 0)
-  assert.deepEqual(await saveData(empty, current.revision), { data: empty, revision: '"456"' })
+  const saved = await saveData(empty, current.revision)
+  assert.deepEqual(saved, { data: empty, revision: blob.metadataEtag })
+  assert.notEqual(saved.revision, current.revision)
   assert.equal(blob.writes[0].get('x-if-match'), '"123"')
   assert.equal(blob.writes[0].get('x-vercel-blob-access'), 'private')
   assert.equal(await saveData(data, '"stale"'), null)
-  await saveData(data, 'new')
+  assert.equal(await saveData(data, 'new'), null)
   assert.notEqual(blob.writes.at(-1).get('x-allow-overwrite'), '1')
   const auth = { version: randomBytes(18).toString('base64url') }
   blob.stored = { format: 2, auth, data }
-  assert.deepEqual(await readData(), { auth, data, revision: '"123"' })
-  assert.deepEqual(await saveData(empty, '"123"', auth), { auth, data: empty, revision: '"456"' })
+  assert.deepEqual(await readData(), { auth, data, revision: saved.revision })
+  const updated = await saveData(empty, saved.revision, auth)
+  assert.deepEqual(updated, { auth, data: empty, revision: blob.metadataEtag })
   blob.stored = { format: 2, data, auth: {} }
   await assert.rejects(readData, /Invalid credentials/)
 })
@@ -354,10 +361,53 @@ test('an older client can add a student with a matching weak ETag but cannot sav
     })
   const saved = await save('W/"123"')
   assert.equal(saved.status, 200)
-  assert.deepEqual(saved.body, { data: updated, revision: '"456"', twoFactor: false })
+  assert.deepEqual(saved.body, { data: updated, revision: blob.metadataEtag, twoFactor: false })
   assert.equal(blob.writes[0].get('x-if-match'), '"123"')
   const stale = await save('W/"122"')
   assert.equal(stale.status, 409)
   assert.equal(stale.body.error, 'conflict')
   assert.equal(blob.writes.length, 1)
 })
+
+for (const weak of [false, true]) {
+  test(`student edits, lessons and payments round-trip with ${weak ? 'weak' : 'strong'} Blob reads`, async (t) => {
+    const blob = mockProductionBlob(t)
+    const auth = { version: randomBytes(18).toString('base64url') }
+    const cookie = sessionCookie(false, auth).split(';')[0]
+    const save = (revision, next) =>
+      request({ action: 'save', revision, data: next }, cookie, {
+        origin: origin.replace('http:', 'https:'),
+      })
+    const initial = { ...empty, students: data.students }
+    blob.stored = { format: 2, auth, data: initial }
+    if (weak) blob.etag = 'W/' + blob.metadataEtag
+
+    const edited = { ...initial, students: [{ ...initial.students[0], subject: 'JavaScript' }] }
+    const planned = { ...edited, lessons: [{ ...data.lessons[0], status: 'planned' }] }
+    const held = { ...planned, lessons: data.lessons }
+    const paid = { ...held, payments: [{ ...data.payments[0], lessonId: held.lessons[0].id }] }
+    const corrected = { ...paid, payments: [{ ...paid.payments[0], amount: 200000 }] }
+
+    let current = (await request(undefined, cookie)).body
+    assert.deepEqual(current.data, initial)
+    for (const next of [edited, planned, held, paid, corrected]) {
+      const previous = current.revision
+      const revision = weak && blob.writes.length % 2 === 0 ? 'W/' + previous : previous
+      const saved = await save(revision, next)
+      assert.equal(saved.status, 200)
+      assert.equal(blob.writes.at(-1).get('x-if-match'), previous)
+      assert.notEqual(saved.body.revision, previous)
+      assert.deepEqual(blob.stored, { format: 2, auth, data: next })
+
+      // An older tab cannot undo the change by posting its original snapshot.
+      const writes = blob.writes.length
+      assert.equal((await save(revision, current.data)).status, 409)
+      assert.equal(blob.writes.length, writes)
+      current = (await request(undefined, cookie)).body
+      assert.deepEqual(current, saved.body)
+      assert.deepEqual(current.data, next)
+    }
+    assert.equal(blob.writes.length, 5)
+    assert.equal(blob.heads > 0, weak)
+  })
+}

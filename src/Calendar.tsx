@@ -27,8 +27,10 @@ type Props = {
   data: Data
   onLesson: (lesson: Lesson) => void
   onNew: (date: string) => void
-  save: (data: Data, message: string) => void
+  save: (data: Data, message: string) => Promise<boolean>
   busy: boolean
+  error: string
+  clear: () => void
 }
 
 const views = { day: 'روز', week: 'هفته', month: 'ماه' }
@@ -46,7 +48,7 @@ function period(days: string[], view: View) {
   return shortDate(start) + ' تا ' + shortDate(end) + ' ' + year.format(new Date(end))
 }
 
-export function Calendar({ data, onLesson, onNew, save, busy }: Props) {
+export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Props) {
   const [view, setView] = useState<View>('week')
   const [selected, select] = useState(today)
   const [available, setAvailable] = useState(false)
@@ -77,6 +79,11 @@ export function Calendar({ data, onLesson, onNew, save, busy }: Props) {
   function stopDrag() {
     setDragged(undefined)
     setHover('')
+  }
+
+  function closeMove() {
+    setMoving(undefined)
+    clear()
   }
 
   function target(date: string) {
@@ -216,7 +223,15 @@ export function Calendar({ data, onLesson, onNew, save, busy }: Props) {
           >
             <Clock3 /> زمان آزاد
           </button>
-          <PeriodActions data={data} start={first} end={last} save={save} busy={busy} />
+          <PeriodActions
+            data={data}
+            start={first}
+            end={last}
+            save={save}
+            busy={busy}
+            error={error}
+            clear={clear}
+          />
         </div>
       </div>
       {available && (
@@ -269,7 +284,7 @@ export function Calendar({ data, onLesson, onNew, save, busy }: Props) {
       )}
       {(view === 'month' ? [selected] : dates).map(agenda)}
       {moving && (
-        <Modal title="جابه‌جایی جلسه" close={() => setMoving(undefined)} busy={busy} error="">
+        <Modal title="جابه‌جایی جلسه" close={closeMove} busy={busy} error={error}>
           <div className="stack">
             <p>
               کلاس {people.get(moving.studentId)?.name} به {fullDate(moving.date)}، ساعت {range(moving)}{' '}
@@ -283,15 +298,17 @@ export function Calendar({ data, onLesson, onNew, save, busy }: Props) {
               <button
                 className="primary"
                 disabled={busy}
-                onClick={() => {
-                  save({ ...data, lessons: replace(data.lessons, moving) }, 'جلسه جابه‌جا شد')
-                  setMoving(undefined)
-                  select(moving.date)
+                onClick={async () => {
+                  const next = { ...data, lessons: replace(data.lessons, moving) }
+                  if (await save(next, 'جلسه جابه‌جا شد')) {
+                    setMoving(undefined)
+                    select(moving.date)
+                  }
                 }}
               >
                 {collisions.length ? 'با وجود تداخل منتقل کن' : 'تأیید جابه‌جایی'}
               </button>
-              <button className="secondary" disabled={busy} onClick={() => setMoving(undefined)}>
+              <button className="secondary" disabled={busy} onClick={closeMove}>
                 انصراف
               </button>
             </div>

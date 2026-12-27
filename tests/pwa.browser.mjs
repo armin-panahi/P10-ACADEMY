@@ -45,6 +45,19 @@ const saveStudent = async (form) => {
   await form.locator('button[type=submit]').click()
   await form.waitFor({ state: 'hidden' })
 }
+const saveDialog = async (page, label) => {
+  const dialog = page.locator('dialog')
+  await click(dialog, label)
+  await dialog.waitFor({ state: 'hidden' })
+}
+const heldLessonDraft = async (page, topic) => {
+  await click(page, 'جلسه جدید')
+  const dialog = page.locator('dialog')
+  await click(dialog, 'برگزار شد')
+  // A class starting at midnight can be marked held regardless of the runner's local time.
+  await dialog.locator('input[type=time]').fill('00:00')
+  await dialog.getByLabel('مبحث تدریس‌شده').fill(topic)
+}
 
 async function preview(t, port) {
   const base = 'http://127.0.0.1:' + port
@@ -134,6 +147,197 @@ test(
     await other.locator('dialog [role=alert]').first().waitFor()
     assert.equal(await second.locator('[name=name]').inputValue(), 'تغییر محلی')
     assert.deepEqual(serverData(), saved)
+  },
+)
+
+test(
+  'editing a student, lesson and linked payment preserves IDs and rejects conflicting payment edits',
+  { timeout: 60000 },
+  async (t) => {
+    const { base, ctx, p, serverData } = await preview(t, '4288')
+    await saveStudent(await studentDraft(p, 'آراد نمونه'))
+    const student = serverData().students[0]
+    await saveStudent(await studentDraft(p, 'آراد ویرایش', student.name))
+    assert.deepEqual(serverData().students, [{ ...student, name: 'آراد ویرایش' }])
+
+    await heldLessonDraft(p, 'متغیرها')
+    await saveDialog(p, 'ذخیره جلسه')
+    const lesson = serverData().lessons[0]
+    assert.equal(lesson.studentId, student.id)
+    assert.equal(lesson.status, 'held')
+    await p.getByText('متغیرها', { exact: true }).click()
+    await p.locator('dialog textarea').fill('تمرین اول')
+    await saveDialog(p, 'ذخیره جلسه')
+    const lessons = [{ ...lesson, homework: 'تمرین اول', completed: false }]
+    assert.deepEqual(serverData().lessons, lessons)
+
+    await click(p, 'ثبت پرداخت')
+    await p.locator('dialog').getByLabel(/بابت/).selectOption(lesson.id)
+    await p
+      .locator('dialog')
+      .getByLabel(/مبلغ پرداختی/)
+      .fill('200000')
+    await p.locator('dialog [name=note]').fill('قسط اول')
+    await saveDialog(p, 'ثبت پرداخت')
+    const payment = serverData().payments[0]
+    assert.equal(payment.amount, 200000)
+    assert.equal(payment.lessonId, lesson.id)
+    assert.equal(payment.studentId, student.id)
+
+    const other = await ctx.newPage()
+    await other.goto(base + '/?view=students')
+    await other.getByText('آراد ویرایش', { exact: true }).click()
+    for (const page of [p, other]) {
+      await click(page, 'پرداخت‌ها')
+      await page.getByText('قسط اول', { exact: true }).click()
+    }
+    await p
+      .locator('dialog')
+      .getByLabel(/مبلغ پرداختی/)
+      .fill('300000')
+    await other
+      .locator('dialog')
+      .getByLabel(/مبلغ پرداختی/)
+      .fill('400000')
+    await saveDialog(p, 'ذخیره تغییرات')
+    const saved = serverData()
+    assert.deepEqual(saved.payments, [{ ...payment, amount: 300000 }])
+    assert.deepEqual(saved.lessons, lessons)
+    await click(other.locator('dialog'), 'ذخیره تغییرات')
+    await other.locator('dialog [role=alert]').first().waitFor()
+    assert.deepEqual(serverData(), saved)
+  },
+)
+
+for (const lessonFirst of [true, false]) {
+  test(
+    `an independent stale ${lessonFirst ? 'payment' : 'lesson'} saves once and undo preserves the other student`,
+    { timeout: 60000 },
+    async (t) => {
+      const { base, ctx, p, serverData } = await preview(t, lessonFirst ? '4289' : '4290')
+      await saveStudent(await studentDraft(p, 'آراد نمونه'))
+      await saveStudent(await studentDraft(p, 'مینا نمونه'))
+      const { students } = serverData()
+      const other = await ctx.newPage()
+      await other.goto(base + '/?view=students')
+      await p.getByText(students[0].name, { exact: true }).click()
+      await heldLessonDraft(p, 'حلقه‌ها')
+      await other.getByText(students[1].name, { exact: true }).click()
+      await click(other, 'ثبت پرداخت')
+      await other.locator('dialog [name=note]').fill('پیش‌پرداخت')
+
+      const lesson = () => saveDialog(p, 'ذخیره جلسه')
+      const payment = () => saveDialog(other, 'ثبت پرداخت')
+      const [first, second] = lessonFirst ? [lesson, payment] : [payment, lesson]
+      await first()
+      const before = serverData()
+      await second()
+      const both = serverData()
+      assert.deepEqual(both.students, students)
+      assert.equal(both.lessons.length, 1)
+      assert.equal(both.lessons[0].studentId, students[0].id)
+      assert.equal(both.payments.length, 1)
+      assert.equal(both.payments[0].studentId, students[1].id)
+      assert.equal(both.payments[0].amount, 500000)
+      const last = lessonFirst ? other : p
+      await click(last.locator('.toast'), 'بازگردانی')
+      await last.getByText('تغییر برگردانده شد').waitFor()
+      assert.deepEqual(serverData(), before)
+    },
+  )
+}
+
+test(
+  'resubmission keeps the same IDs and a lost response after a successful charge is verified once',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, serverData } = await preview(t, '4291')
+    await saveStudent(await studentDraft(p, 'آراد نمونه'))
+    await p.getByText('آراد نمونه', { exact: true }).click()
+    const posts = []
+    await p.route('**/api/academy', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      posts.push(route.request().postDataJSON().data)
+      // First submission fails before any write. The next one reaches the
+      // server but the client receives a gateway error instead of its receipt.
+      if (posts.length % 2) return route.fulfill({ status: 400, json: { error: 'invalid_data' } })
+      const result = await route.fetch()
+      assert.equal(result.status(), 200)
+      await route.fulfill({ status: 504 })
+    })
+    const submit = async (label) => {
+      await click(p.locator('dialog'), label)
+      await p.locator('dialog [role=alert]').first().waitFor()
+      await saveDialog(p, label)
+      assert.deepEqual(posts.at(-1), posts.at(-2))
+      assert.deepEqual(serverData(), posts.at(-1))
+    }
+    await heldLessonDraft(p, 'تمرین')
+    await p
+      .locator('dialog')
+      .getByRole('checkbox', { name: /ثبت پرداخت/ })
+      .check()
+    await submit('ذخیره جلسه')
+    assert.equal(serverData().lessons.length, 1)
+    assert.equal(serverData().payments.length, 1)
+    assert.equal(serverData().payments[0].lessonId, serverData().lessons[0].id)
+    await click(p, 'ثبت پرداخت')
+    await p.locator('dialog [name=note]').fill('اعتبار جدید')
+    await submit('ثبت پرداخت')
+    const paid = serverData().payments
+    assert.equal(posts.length, 4)
+    assert.equal(paid.length, 2)
+    assert.notEqual(paid[0].id, paid[1].id)
+  },
+)
+
+test(
+  'a profile edit made in a stale form preserves a newly recorded payment',
+  { timeout: 60000 },
+  async (t) => {
+    const { base, ctx, p, serverData } = await preview(t, '4292')
+    await saveStudent(await studentDraft(p, 'آراد نمونه'))
+    const other = await ctx.newPage()
+    await other.goto(base + '/?view=students')
+    const form = await studentDraft(other, 'آراد ویرایش', 'آراد نمونه')
+    await p.getByText('آراد نمونه', { exact: true }).click()
+    await click(p, 'ثبت پرداخت')
+    await saveDialog(p, 'ثبت پرداخت')
+    const before = serverData()
+    await saveStudent(form)
+    assert.deepEqual(serverData(), {
+      ...before,
+      students: [{ ...before.students[0], name: 'آراد ویرایش' }],
+    })
+    await click(other.locator('.toast'), 'بازگردانی')
+    await other.getByText('تغییر برگردانده شد').waitFor()
+    assert.deepEqual(serverData(), before)
+  },
+)
+
+test(
+  'failed calendar cancellation keeps the dialog open and a retry updates the original lesson',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, serverData } = await preview(t, '4293')
+    await saveStudent(await studentDraft(p, 'آراد نمونه'))
+    await p.getByText('آراد نمونه', { exact: true }).click()
+    await click(p, 'جلسه جدید')
+    await saveDialog(p, 'ذخیره جلسه')
+    const original = serverData()
+    await click(p, 'تقویم کلاس‌ها')
+    await click(p, 'روز')
+    await click(p, 'گزینه‌های تقویم')
+    await click(p, 'لغو گروهی برای تعطیلات')
+    const dialog = p.locator('dialog')
+    const cancel = dialog.getByRole('button', { name: /تأیید لغو/ })
+    await p.route('**/api/academy', (route) => route.fulfill({ status: 400 }), { times: 1 })
+    await cancel.click()
+    await dialog.locator('[role=alert]').first().waitFor()
+    assert.deepEqual(serverData(), original)
+    await cancel.click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(serverData().lessons, [{ ...original.lessons[0], status: 'cancelled' }])
   },
 )
 

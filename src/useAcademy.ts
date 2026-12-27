@@ -10,14 +10,15 @@ import {
   type OfflineSnapshot as Snapshot,
 } from './offline-store'
 import { reconciliation } from './reconcile'
+import { mergeSave } from './merge-save'
 import { usePwa } from './install'
 import type { SecurityAction } from './Settings'
-import type { Data, Student } from './model'
+import type { Data } from './model'
 
 const offline = Symbol('offline')
 const logoutFlag = 'p10-signing-out'
 type Fault = '' | 'offline' | 'conflict' | 'device' | 'stale'
-type Creation = { student: Student; onRebase: (before?: Data) => void }
+type SaveOptions = { strict?: boolean; onRebase?: (before?: Data) => void }
 async function request(body?: object): Promise<Snapshot> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
@@ -310,48 +311,52 @@ export function useAcademy() {
       location.reload()
     })
   }
-  function save(data: Data, creation?: Creation) {
+  function save(data: Data, options: SaveOptions = {}) {
     return run(async () => {
       if (!state || (fault && fault !== 'offline'))
         throw new Error('ابتدا وضعیت همگام‌سازی را بررسی کنید.')
-      const upload = async (local?: LocalCopy) => {
+      const canMerge = !options.strict && !copy?.pending
+      let local: LocalCopy | undefined
+      async function queue(snapshot: Snapshot, secret: BackupKey, previous: LocalCopy) {
+        local = await writeCopy(snapshot, secret, true, previous.id)
+        setCopy(local)
+        setState(snapshot)
+      }
+      const upload = async (base: Snapshot, draft: Data, retry = true): Promise<Snapshot> => {
         try {
-          return await request({ action: 'save', data, revision: state.revision })
+          return await request({ action: 'save', data: draft, revision: base.revision })
         } catch (e) {
-          // Only a new student can be appended independently. Never replay a
-          // stale snapshot, another edit, or a queue of earlier offline changes.
-          if (e !== 409 || !creation || copy?.pending) throw e
+          // A lost response is not permission to repeat a payment. Read it
+          // back first. Only a definitive 409 permits one conditional retry.
+          const uncertain = (e === offline || e === 503) && navigator.onLine
+          if (e !== 409 && !uncertain) throw e
           const fresh = await session()
           if (local && (await readCopy())?.id !== local.id) throw new OfflineConflict()
-          const { student, onRebase } = creation
-          const existing = fresh.data.students.find((s) => s.id === student.id)
-          if (existing) {
-            if (JSON.stringify(existing) !== JSON.stringify(student)) throw e
-            onRebase()
+          const merged = canMerge
+            ? mergeSave(base.data, draft, fresh.data)
+            : JSON.stringify(draft) === JSON.stringify(fresh.data)
+              ? 'applied'
+              : 'conflict'
+          if (merged === 'applied') {
+            options.onRebase?.()
             return fresh
           }
-          const next = await request({
-            action: 'save',
-            revision: fresh.revision,
-            data: { ...fresh.data, students: [...fresh.data.students, student] },
-          })
-          onRebase(fresh.data)
-          return next
+          if (uncertain || !retry || merged === 'conflict') throw e
+          if (key && local) await queue({ ...fresh, data: merged }, key, local)
+          options.onRebase?.(fresh.data)
+          return upload(fresh, merged, false)
         }
       }
       if (!key || !copy) {
         if (disconnected) throw new Error('اتصال قطع است. بعد از اتصال، همین فرم را دوباره ذخیره کنید.')
-        await accepted(await upload())
+        await accepted(await upload(state, data))
         return
       }
-      const updated = { ...state, data }
-      const saved = await writeCopy(updated, key, true, copy.id)
-      setCopy(saved)
-      setState(updated)
+      await queue({ ...state, data }, key, copy)
       if (disconnected) return
       try {
-        const next = await upload(saved)
-        await accepted(next, key, saved)
+        const next = await upload(state, data)
+        await accepted(next, key, local)
       } catch (e) {
         if (e === 409) setFault('conflict')
         else fail(e)

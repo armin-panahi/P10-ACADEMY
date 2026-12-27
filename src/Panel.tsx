@@ -175,16 +175,16 @@ export default function Panel({
     open(undefined)
     clear()
   }
-  async function commit(nextData: Data, msg: string, student?: Student) {
+  async function commit(nextData: Data, msg: string) {
     let before: Data | undefined = data
     const onRebase = (latest?: Data) => {
       before = latest
     }
-    if (await save(nextData, student ? { student, onRebase } : undefined)) {
-      close()
-      setUndo(before)
-      notify(msg)
-    }
+    if (!(await save(nextData, { onRebase }))) return false
+    close()
+    setUndo(before)
+    notify(msg)
+    return true
   }
   function addStudent() {
     open({ kind: 'student' })
@@ -654,7 +654,6 @@ export default function Panel({
             void commit(
               { ...data, students: replace(data.students, row) },
               s ? 'تغییرات ذخیره شد' : 'دانش‌آموز اضافه شد',
-              s ? undefined : row,
             )
           }}
         />,
@@ -706,7 +705,7 @@ export default function Panel({
               const updated = remove
                 ? removeStudent(data, s.id)
                 : { ...data, students: replace(data.students, { ...s, archived: archive }) }
-              if (await save(updated)) {
+              if (await save(updated, { strict: true })) {
                 setUndo(undefined)
                 close()
                 go(archive ? 1 : remove ? 4 : 1, remove || archive ? '' : s.id)
@@ -779,6 +778,8 @@ export default function Panel({
             onLesson={lesson}
             onNew={(day) => open({ kind: 'lesson', day })}
             save={commit}
+            error={error}
+            clear={clear}
             busy={busy}
           />
         ) : page === 3 ? (
@@ -896,7 +897,7 @@ export default function Panel({
             <button
               disabled={busy}
               onClick={async () => {
-                if (await save(undo)) {
+                if (await save(undo, { strict: true })) {
                   setUndo(undefined)
                   notify('تغییر برگردانده شد')
                 }

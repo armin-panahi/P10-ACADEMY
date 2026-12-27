@@ -115,8 +115,10 @@ export function LearningPanel({ s, held, onSave, edit, busy, error, clear }: Pro
         >
           <form
             className="stack"
+            inert={busy}
             onSubmit={async (e) => {
               e.preventDefault()
+              if (busy) return
               const topics = draft.topics.map((t) => ({ ...t, title: t.title.trim() }))
               if (await onSave({ ...s, learning: { ...draft, topics } })) setDraft(undefined)
             }}

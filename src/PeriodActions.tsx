@@ -12,12 +12,16 @@ export function PeriodActions({
   end,
   save,
   busy,
+  error,
+  clear,
 }: {
   data: Data
   start: string
   end: string
-  save: (data: Data, msg: string) => void
+  save: (data: Data, msg: string) => Promise<boolean>
   busy: boolean
+  error: string
+  clear: () => void
 }) {
   const [mode, setMode] = useState<'choose' | 'export' | 'cancel'>()
   const [from, setFrom] = useState(start)
@@ -37,9 +41,9 @@ export function PeriodActions({
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
     setMode(undefined)
   }
-  function cancel() {
+  async function cancel() {
     const ids = new Set(rows.map((l) => l.id))
-    save(
+    const saved = await save(
       {
         ...data,
         lessons: [
@@ -49,7 +53,7 @@ export function PeriodActions({
       },
       fa(rows.length) + ' جلسه لغو شد',
     )
-    setMode(undefined)
+    if (saved) setMode(undefined)
   }
   return (
     <>
@@ -75,9 +79,12 @@ export function PeriodActions({
                 ? 'خروجی تقویم'
                 : 'لغو گروهی کلاس‌ها'
           }
-          close={() => setMode(undefined)}
+          close={() => {
+            setMode(undefined)
+            clear()
+          }}
           busy={busy}
-          error=""
+          error={mode === 'cancel' ? error : ''}
         >
           {mode === 'choose' ? (
             <div className="stack">
@@ -97,7 +104,7 @@ export function PeriodActions({
               </button>
             </div>
           ) : (
-            <div className="stack">
+            <div className="stack" inert={busy}>
               <DateField
                 label="از تاریخ"
                 value={from}
