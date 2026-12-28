@@ -253,6 +253,26 @@ const weeklySeed = (lessons = [], payments = []) => ({
   data: { students: [weeklyStudent], lessons, payments },
 })
 const mondayRows = (p) => p.locator('.workspace .row').filter({ hasText: 'دوشنبه ۷ دی ۱۴۰۵' })
+const heldMonday = {
+  id: weeklyId,
+  studentId: 'a',
+  date: '2026-12-28',
+  time: '19:00',
+  minutes: 60,
+  fee: 700000,
+  status: 'held',
+  topic: 'توابع',
+  homework: '',
+}
+const receipt = (lessonId) => ({
+  id: randomUUID(),
+  lessonId,
+  studentId: 'a',
+  amount: 700000,
+  date: heldMonday.date,
+  note: 'رسید نمونه',
+})
+
 async function verifyPaidClass(p, data) {
   assert.equal(data.lessons.length, 1)
   assert.equal(data.lessons[0].id, weeklyId)
@@ -299,27 +319,9 @@ test(
   'repairing a duplicate weekly slot requires confirmation and keeps the receipt and topic after reload',
   { timeout: 60000 },
   async (t) => {
-    const weekly = {
-      id: weeklyId,
-      studentId: 'a',
-      date: '2026-12-28',
-      time: '19:00',
-      minutes: 60,
-      fee: 700000,
-      status: 'held',
-      topic: 'توابع',
-      homework: '',
-    }
-    const manual = { ...weekly, id: randomUUID(), topic: '' }
-    const payment = {
-      id: randomUUID(),
-      lessonId: manual.id,
-      studentId: 'a',
-      amount: 700000,
-      date: weekly.date,
-      note: 'رسید نمونه',
-    }
-    const seed = weeklySeed([weekly, manual], [payment])
+    const manual = { ...heldMonday, id: randomUUID(), topic: '' }
+    const payment = receipt(manual.id)
+    const seed = weeklySeed([heldMonday, manual], [payment])
     const { p, serverData } = await preview(t, '4300', seed, lessonTime)
     await p.getByText(weeklyStudent.name, { exact: true }).click()
     await p.setViewportSize({ width: 390, height: 844 })
@@ -336,13 +338,139 @@ test(
     await saveDialog(p, 'تأیید ادغام')
     const saved = serverData()
     await verifyPaidClass(p, saved)
-    assert.equal(saved.lessons[0].topic, weekly.topic)
+    assert.equal(saved.lessons[0].topic, heldMonday.topic)
     assert.deepEqual(saved.payments, [{ ...payment, lessonId: weeklyId }])
     assert.equal(await button(p.locator('.toast'), 'بازگردانی').count(), 0)
     await p.reload()
     await p.getByText(weeklyStudent.name, { exact: true }).click()
     await verifyPaidClass(p, serverData())
     assert.equal(await button(p, 'بررسی جلسه تکراری').count(), 0)
+  },
+)
+
+test(
+  'dashboard registration keeps the actual receipt date, partial payment, homework and original slot together',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, serverData } = await preview(t, '4303', weeklySeed(), '2026-12-30T17:01:00Z')
+    await p.setViewportSize({ width: 390, height: 844 })
+    await click(p, 'داشبورد')
+    const pending = p.locator('.row').filter({ hasText: 'ثبت نتیجه' }).filter({ hasText: 'دوشنبه' })
+    await pending.click()
+    const dialog = p.locator('dialog')
+    await dialog.getByLabel('مبحث تدریس‌شده').fill('متغیرها')
+    await dialog.getByLabel('تکلیف', { exact: true }).fill('تمرین اول')
+    await dialog.getByRole('checkbox', { name: /ثبت پرداخت/ }).check()
+    await dialog.locator('summary').click()
+    const value = dialog.getByLabel(/مبلغ پرداختی/)
+    await value.fill('800000')
+    await click(dialog, 'ذخیره جلسه')
+    await dialog.getByRole('alert').waitFor()
+    assert.deepEqual(serverData().lessons, [])
+    await value.fill('200000')
+    const day = dialog.getByLabel('روز تاریخ دریافت')
+    await day.selectOption({ label: '۱۰' })
+    await click(dialog, 'ذخیره جلسه')
+    await dialog.getByText('تاریخ دریافت نمی‌تواند در آینده باشد.').waitFor()
+    assert.deepEqual(serverData().payments, [])
+    await day.selectOption({ label: '۸' })
+    await saveDialog(p, 'ذخیره جلسه')
+    assert.equal(await pending.count(), 0)
+    const { lessons, payments } = serverData()
+    assert.equal(lessons.length, 1)
+    assert.equal(lessons[0].id, weeklyId)
+    assert.equal(lessons[0].topic, 'متغیرها')
+    assert.equal(lessons[0].homework, 'تمرین اول')
+    assert.deepEqual(
+      payments.map((r) => [r.lessonId, r.date, r.amount]),
+      [[weeklyId, '2026-12-29', 200000]],
+    )
+    await click(p.locator('aside nav'), 'دانش‌آموزان')
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await p.getByLabel('نمایش جلسات').selectOption('unpaid')
+    assert.equal(await p.locator('.lesson-history .row').count(), 1)
+    await mondayRows(p).getByText('۵۰۰٬۰۰۰ تومان مانده').waitFor()
+  },
+)
+
+test(
+  'a past weekly class can be recorded unpaid and settled in two later payments from its row',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, serverData } = await preview(t, '4301', weeklySeed(), '2026-12-30T17:01:00Z')
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await mondayRows(p).click()
+    const dialog = p.locator('dialog')
+    assert.equal(await button(dialog, 'برگزار شد').getAttribute('aria-pressed'), 'true')
+    await verifyLayout(p)
+    await saveDialog(p, 'ذخیره جلسه')
+    const { lessons, payments } = serverData()
+    assert.equal(lessons.length, 1)
+    assert.equal(lessons[0].id, weeklyId)
+    assert.equal(lessons[0].status, 'held')
+    assert.deepEqual(payments, [])
+    const amount = dialog.getByLabel(/مبلغ پرداختی/)
+    for (const due of ['۷۰۰٬۰۰۰', '۵۰۰٬۰۰۰']) {
+      assert.equal(await p.locator('.profile .stats b').nth(2).innerText(), due + ' تومان')
+      await click(p, 'پرداخت این جلسه')
+      assert.equal(await amount.inputValue(), due)
+      if (due === '۷۰۰٬۰۰۰') await amount.fill('200000')
+      await verifyLayout(p)
+      await saveDialog(p, 'ثبت پرداخت')
+    }
+    await p.reload()
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await mondayRows(p).getByText('تسویه شده').waitFor()
+    assert.equal(await p.locator('.profile .stats b').nth(2).innerText(), '۰ تومان')
+    assert.equal(await button(p, 'پرداخت این جلسه').count(), 0)
+    const saved = serverData()
+    assert.deepEqual(saved.lessons, lessons)
+    assert.deepEqual(
+      saved.payments.map((r) => [r.lessonId, r.date, r.amount]),
+      [
+        [weeklyId, '2026-12-30', 200000],
+        [weeklyId, '2026-12-30', 500000],
+      ],
+    )
+  },
+)
+
+test(
+  'deleting a paid weekly class requires confirmation, preserves credit and supports undo',
+  { timeout: 60000 },
+  async (t) => {
+    const payment = receipt(weeklyId)
+    const seed = weeklySeed([heldMonday], [payment])
+    const { p, serverData } = await preview(t, '4302', seed, lessonTime)
+    const openProfile = () => p.getByText(weeklyStudent.name, { exact: true }).click()
+    const remove = async (label) => {
+      await mondayRows(p).click()
+      await click(p.locator('dialog'), 'حذف جلسه')
+      await verifyLayout(p)
+      await saveDialog(p, label)
+    }
+    await openProfile()
+    await remove('انصراف')
+    assert.deepEqual(serverData(), seed.data)
+    await remove('تأیید حذف جلسه')
+    await click(p.locator('.toast'), 'بازگردانی')
+    await mondayRows(p).waitFor()
+    assert.deepEqual(serverData(), seed.data)
+    await p.setViewportSize({ width: 390, height: 844 })
+    await remove('تأیید حذف جلسه')
+    await p.reload()
+    await openProfile()
+    await p.getByText('پنجشنبه ۱۰ دی ۱۴۰۵', { exact: true }).waitFor()
+    assert.equal(await mondayRows(p).count(), 0)
+    assert.deepEqual(serverData().lessons, [])
+    assert.deepEqual(serverData().payments, [{ ...payment, lessonId: null }])
+    assert.deepEqual(await p.locator('.profile .stats b').allTextContents(), [
+      '۰',
+      '۷۰۰٬۰۰۰ تومان',
+      '۰ تومان',
+      '۷۰۰٬۰۰۰ تومان',
+    ])
   },
 )
 

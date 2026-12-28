@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import handler from '../api/academy.js'
 import video from '../api/video.js'
+import { removeLesson, schedule } from '../src/domain.ts'
 
 const server = createServer((req, res) =>
   req.url.startsWith('/api/video?') ? video(req, res) : handler(req, res),
@@ -263,6 +264,38 @@ test('only upcoming online lessons share meeting URLs, and unheld classes hide d
   assert.doesNotMatch(JSON.stringify(result.body), /private-/)
   const urls = result.body.data.lessons.map((l) => l.meeting).filter(Boolean)
   assert.deepEqual(urls, ['https://meeting.invalid'])
+})
+
+test('deleted weekly starts stay off the student calendar and invalid skip keys are rejected', async () => {
+  const { issue, save, cookie } = await setup()
+  const code = await issue()
+  const date = '2099-12-01'
+  const [planned] = schedule(data, date, date)
+  const recorded = { ...data, lessons: [...data.lessons, planned] }
+  const result = await save(recorded)
+  assert.equal(result.status, 200)
+  const removed = removeLesson(recorded, planned.id)
+  const key = date + '/14:30'
+  for (const invalid of [
+    key,
+    [key, key],
+    ['2099-02-29/15:00'],
+    ['2099-12-01/24:00'],
+    ['second/' + key],
+  ]) {
+    const bad = structuredClone(removed)
+    bad.students[0].skippedSlots = invalid
+    assert.equal((await save(bad, result.body.revision)).status, 400)
+  }
+  const saved = await save(removed, result.body.revision)
+  assert.equal(saved.status, 200)
+  assert.deepEqual((await request(undefined, cookie)).body.data, removed)
+  const student = await login(code)
+  checkScope(student, 'first')
+  assert.deepEqual(schedule(student.body.data, date, date), [])
+  assert.equal(schedule(student.body.data, '2099-12-08', '2099-12-08').length, 1)
+  assert.deepEqual(removed.students[0].skippedSlots, [key])
+  assert.equal(removed.students[1].skippedSlots, undefined)
 })
 
 test('a formatted student code accepts localized digits, and the session expires', async (t) => {

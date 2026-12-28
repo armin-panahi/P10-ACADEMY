@@ -1,0 +1,134 @@
+.lesson-history {
+  container-type: inline-size;
+}
+.lesson-filter,
+.lesson-entry,
+.lesson-overview,
+.lesson-impact span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.lesson-filter {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.lesson-filter select {
+  width: auto;
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+}
+.lesson-filter .link,
+.lesson-entry .icon,
+.lesson-entry .lesson-collect,
+.lesson-overview .link,
+.lesson-delete-link {
+  min-height: 44px;
+}
+.lesson-entry {
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+.lesson-entry .row {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 4px;
+  gap: 8px;
+}
+.lesson-entry .row .when {
+  text-align: left;
+}
+.lesson-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  background: var(--cream);
+  color: #804600;
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-theme='dark'] .lesson-ready {
+  color: #ffdc88;
+}
+.lesson-collect svg,
+.lesson-ready svg {
+  width: 17px;
+}
+.lesson-entry .lesson-collect {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.lesson-entry .lesson-remove {
+  width: 44px;
+  color: var(--muted);
+}
+.lesson-entry .lesson-remove:hover {
+  color: #be3943;
+  background: #ffe9e8;
+}
+.lesson-entry .lesson-remove svg {
+  width: 18px;
+}
+.lesson-overview,
+.lesson-impact {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  padding: 12px 14px;
+  border-radius: 12px;
+  line-height: 1.8;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.lesson-impact span {
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.lesson-impact span + span {
+  border-top: 1px solid var(--line);
+}
+.lesson-receipt > small {
+  margin-top: 6px;
+}
+.lesson-receipt summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+.lesson-delete-link {
+  align-self: center;
+}
+@container (max-width: 580px) {
+  .lesson-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 6px;
+  }
+  .lesson-entry .row {
+    grid-column: 1 / -1;
+  }
+  .lesson-entry .lesson-remove {
+    grid-column: 2;
+  }
+  .lesson-entry:not(:has(.lesson-collect)) .row:has(+ .lesson-remove) {
+    grid-column: 1;
+  }
+  .lesson-ready {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+@container (max-width: 320px) {
+  .lesson-ready svg {
+    display: none;
+  }
+  .lesson-entry {
+    gap: 0;
+  }
+  .lesson-entry .row {
+    font-size: 14px;
+    padding-inline: 0;
+  }
+}

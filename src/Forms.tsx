@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { ChevronDown, Pencil, Trash2 } from 'lucide-react'
 import type { Data, Lesson, Payment, Student } from './model'
-import { account, newLesson, replace, schedule, slotId, statusLabel } from './domain'
-import { addDays, amount, fa, fullDate, latin, money, nowTime, today } from './dates'
+import { account, newLesson, removeLesson, replace, schedule, slotId, statusLabel } from './domain'
+import { addDays, amount, fa, fullDate, latin, money, nowTime, range, today } from './dates'
 import { blocksTime, conflicts } from './calendar-helpers'
 import { duplicateLessons } from './lesson-duplicates'
 import { DateField } from './DateField'
@@ -36,9 +36,17 @@ export function LessonForm({
   busy,
   day,
   edit,
-}: { lesson?: Lesson; day?: string; edit: (l: Lesson) => void } & Props) {
+  quick,
+  remove,
+}: {
+  lesson?: Lesson
+  day?: string
+  edit: (l: Lesson) => void
+  quick?: boolean
+  remove: (l: Lesson) => void
+} & Props) {
   const [draft, set] = useState(() => {
-    if (lesson) return lesson
+    if (lesson) return quick ? { ...lesson, status: 'held' as const } : lesson
     const date = day ?? today()
     const slot = s.slots.find((v) => v.day === new Date(date).getUTCDay()) ?? s.slots[0]
     return newLesson(s, date, slot?.time, slot?.minutes)
@@ -46,7 +54,10 @@ export function LessonForm({
   const [fee, setFee] = useState(draft.fee.toLocaleString('fa-IR'))
   const [minutes, setMinutes] = useState(fa(draft.minutes))
   const [error, setError] = useState('')
+  const [expanded, expand] = useState(!quick)
   const [pay, setPay] = useState(false)
+  const [received, setReceived] = useState(today)
+  const [paidAmount, setPaidAmount] = useState<string>()
   const [paymentId] = useState(() => crypto.randomUUID())
   const dayRows = schedule(data, draft.date, draft.date)
   const match = dayRows.find(
@@ -63,6 +74,7 @@ export function LessonForm({
   const lessons = replace(data.lessons, l)
   const balance = account({ ...data, lessons }, s.id)
   const remaining = balance.due(l)
+  const paidNow = paidAmount === undefined ? remaining : amount(paidAmount)
   const update = (patch: Partial<Lesson>) => {
     set({ ...draft, ...patch })
     setError('')
@@ -85,15 +97,19 @@ export function LessonForm({
     if (l.online && l.meeting && (!URL.canParse(l.meeting) || new URL(l.meeting).protocol !== 'https:'))
       return setError('برای کلاس آنلاین یک لینک با https:// وارد کنید.')
     const payments = [...data.payments]
-    if (!duplicate && pay && remaining && blocksTime(l))
+    if (!duplicate && pay && remaining && blocksTime(l)) {
+      if (!validNumber(paidNow) || !paidNow || paidNow > remaining)
+        return setError('مبلغ پرداختی باید مثبت و حداکثر برابر با ماندهٔ همین جلسه باشد.')
+      if (received > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
       payments.push({
         id: paymentId,
         studentId: s.id,
-        date: today(),
-        amount: remaining,
+        date: received,
+        amount: paidNow,
         lessonId: l.id,
         note: '',
       })
+    }
     save({ ...data, lessons, payments }, 'جلسه ذخیره شد')
   }
   return (
@@ -107,34 +123,53 @@ export function LessonForm({
             key={status}
             aria-pressed={status === l.status}
             type="button"
-            onClick={() => update({ status })}
+            onClick={() => {
+              if (status !== l.status) update({ status })
+            }}
           >
             {status === 'planned' ? 'برنامه‌ریزی' : statusLabel[status]}
           </button>
         ))}
       </div>
-      <DateField label="تاریخ جلسه" value={l.date} onChange={(date) => update({ date })} />
-      <div className="pair lesson-time">
-        <label>
-          ساعت شروع
-          <input
-            type="time"
-            required
-            value={l.time}
-            onChange={(e) => update({ time: e.target.value })}
-          />
-        </label>
-        <label>
-          مدت (دقیقه)
-          <input
-            inputMode="numeric"
-            required
-            maxLength={4}
-            value={minutes}
-            onChange={(e) => setMinutes(e.target.value)}
-          />
-        </label>
-      </div>
+      {!expanded ? (
+        <div className="lesson-overview">
+          <div>
+            <b>{fullDate(l.date)}</b>
+            <small>
+              {range(l)} · {money(l.fee)}
+            </small>
+          </div>
+          <button type="button" className="link" onClick={() => expand(true)}>
+            <Pencil />
+            تغییر جزئیات
+          </button>
+        </div>
+      ) : (
+        <>
+          <DateField label="تاریخ جلسه" value={l.date} onChange={(date) => update({ date })} />
+          <div className="pair lesson-time">
+            <label>
+              ساعت شروع
+              <input
+                type="time"
+                required
+                value={l.time}
+                onChange={(e) => update({ time: e.target.value })}
+              />
+            </label>
+            <label>
+              مدت (دقیقه)
+              <input
+                inputMode="numeric"
+                required
+                maxLength={4}
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+              />
+            </label>
+          </div>
+        </>
+      )}
       {occupied ? (
         <div className="stack">
           <p className="warning" role="status">
@@ -160,7 +195,7 @@ export function LessonForm({
                 .join(' و ')}
             </p>
           )}
-          {['planned', 'held'].includes(l.status) && (
+          {expanded && blocksTime(l) && (
             <div className="class-kind">
               <label>
                 <input
@@ -223,28 +258,64 @@ export function LessonForm({
           )}
           {l.status === 'held' || l.status === 'planned' ? (
             <>
-              <Toman
-                label="هزینه جلسه"
-                value={fee}
-                set={(v) => {
-                  setFee(v)
-                  setPay(false)
-                }}
-              />
+              {expanded && (
+                <Toman
+                  label="هزینه جلسه"
+                  value={fee}
+                  set={(v) => {
+                    setFee(v)
+                    setPay(false)
+                  }}
+                />
+              )}
               {duplicate ? (
                 <p className="warning">پیش از ثبت پرداخت، جلسه تکراری را در پرونده بررسی کنید.</p>
               ) : remaining ? (
-                <label className="check">
-                  <input type="checkbox" checked={pay} onChange={(e) => setPay(e.target.checked)} />
-                  {l.status === 'planned' ? 'ثبت پیش‌پرداخت' : 'ثبت پرداخت'} {money(remaining)}
-                </label>
+                <div className="lesson-receipt">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={pay}
+                      onChange={(e) => {
+                        setPay(e.target.checked)
+                        setPaidAmount(undefined)
+                        setReceived(today())
+                        setError('')
+                      }}
+                    />
+                    {l.status === 'planned' ? 'ثبت پیش‌پرداخت' : 'ثبت پرداخت'}{' '}
+                    {money(pay ? paidNow : remaining)}
+                  </label>
+                  {pay ? (
+                    <details className="more-fields">
+                      <summary>
+                        تغییر مبلغ یا تاریخ دریافت ·{' '}
+                        {received === today() ? 'امروز' : fullDate(received)}
+                      </summary>
+                      <div className="stack">
+                        <Toman
+                          label="مبلغ پرداختی"
+                          value={paidAmount ?? remaining.toLocaleString('fa-IR')}
+                          set={setPaidAmount}
+                        />
+                        <DateField label="تاریخ دریافت" value={received} onChange={setReceived} />
+                        {paidNow < remaining && (
+                          <small>{money(remaining - paidNow)} ماندهٔ این جلسه</small>
+                        )}
+                      </div>
+                    </details>
+                  ) : (
+                    l.status === 'held' && (
+                      <small>
+                        اگر شهریه را نگرفته‌اید، جلسه را ذخیره کنید و بعداً «پرداخت این جلسه» را بزنید.
+                      </small>
+                    )
+                  )}
+                </div>
               ) : (
                 <p className="success">
                   {l.fee ? 'هزینه این جلسه پرداخت شده است.' : 'این جلسه رایگان است.'}
                 </p>
-              )}
-              {!duplicate && l.status === 'held' && !!remaining && !pay && (
-                <small>{money(remaining)} در بدهی این جلسه باقی می‌ماند.</small>
               )}
               {l.status === 'planned' && balance.credit > 0 && (
                 <small>
@@ -264,7 +335,77 @@ export function LessonForm({
           </button>
         </>
       )}
+      {lesson && data.lessons.some((row) => row.id === lesson.id) && (
+        <button type="button" className="link danger lesson-delete-link" onClick={() => remove(lesson)}>
+          <Trash2 />
+          حذف جلسه
+        </button>
+      )}
     </form>
+  )
+}
+
+export function DeleteLesson({
+  student,
+  data,
+  lesson,
+  cancel,
+  busy,
+  save,
+}: Props & { lesson: Lesson; cancel: () => void }) {
+  const updated = removeLesson(data, lesson.id)
+  const before = account(data, student.id)
+  const after = account(updated, student.id)
+  if (updated === data) return <p role="alert">این جلسه دیگر در پرونده وجود ندارد.</p>
+  return (
+    <div className="stack">
+      <div className="lesson-overview">
+        <div>
+          <b>
+            {student.name} · {statusLabel[lesson.status]}
+          </b>
+          <small>
+            {fullDate(lesson.date)} · {range(lesson)}
+          </small>
+          {blocksTime(lesson) && (
+            <small>
+              شهریه {money(lesson.fee)} · پرداختی {money(before.paid.get(lesson.id) ?? 0)}
+            </small>
+          )}
+        </div>
+      </div>
+      <p>فقط همین جلسه با مبحث و تکلیف آن حذف می‌شود. برنامهٔ هفتگی و جلسه‌های دیگر باقی می‌مانند.</p>
+      <div className="lesson-impact">
+        <span>
+          بدهی{' '}
+          <b>
+            از {money(before.debt)} به {money(after.debt)}
+          </b>
+        </span>
+        <span>
+          اعتبار و پیش‌پرداخت{' '}
+          <b>
+            از {money(before.credit + before.prepaid)} به {money(after.credit + after.prepaid)}
+          </b>
+        </span>
+      </div>
+      {(before.paid.has(lesson.id) || before.payments.some((p) => p.lessonId === lesson.id)) && (
+        <p className="warning">
+          رسیدهای پرداخت حذف نمی‌شوند. مبلغ آزادشده ابتدا از قدیمی‌ترین بدهی‌ها کم می‌شود و باقی‌مانده
+          اعتبار دانش‌آموز خواهد بود.
+        </p>
+      )}
+      <button
+        className="primary destructive"
+        disabled={busy}
+        onClick={() => save(updated, 'جلسه حذف شد')}
+      >
+        تأیید حذف جلسه
+      </button>
+      <button className="secondary" disabled={busy} onClick={cancel}>
+        انصراف
+      </button>
+    </div>
   )
 }
 
@@ -272,11 +413,12 @@ export function PaymentForm({
   data,
   student: s,
   payment: p,
+  forLesson,
   save,
   busy,
-}: Props & { payment?: Payment }) {
+}: Props & { payment?: Payment; forLesson?: Lesson }) {
   const [id] = useState(() => p?.id ?? crypto.randomUUID())
-  const [target, setTarget] = useState(p?.lessonId ?? '')
+  const [target, setTarget] = useState(p?.lessonId ?? forLesson?.id ?? '')
   const [date, setDate] = useState(p?.date ?? today())
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
@@ -284,15 +426,18 @@ export function PaymentForm({
   const a = account({ ...data, payments: existing }, s.id)
   // An old double charge can overstate the balance. Don't suggest that
   // number as the payment amount before the teacher has reviewed it.
-  const needsReview = !p && duplicateLessons(a.lessons).length > 0
-  const suggested = needsReview ? '' : a.debt || s.fee || ''
+  const needsReview = !p && !forLesson && duplicateLessons(a.lessons).length > 0
+  const suggested = forLesson ? a.due(forLesson) : needsReview ? '' : a.debt || s.fee || ''
   const [value, setValue] = useState((p?.amount ?? suggested).toLocaleString('fa-IR'))
   const options = new Map<string, Lesson>()
   const allocation = (l?: Lesson) =>
     l
       ? fullDate(l.date) + ' · ' + fa(l.time) + ' · ' + statusLabel[l.status]
       : 'تسویه قدیمی‌ترین بدهی‌ها و اعتبار برای آینده'
-  for (const l of [...a.held, ...schedule(data, today(), addDays(today(), 55)), ...a.lessons]) {
+  const candidates = forLesson
+    ? a.held.filter((l) => l.id === forLesson.id)
+    : [...a.held, ...schedule(data, today(), addDays(today(), 55)), ...a.lessons]
+  for (const l of candidates) {
     if (
       l.studentId === s.id &&
       (l.id === p?.lessonId || (['held', 'planned'].includes(l.status) && a.due(l)))
@@ -305,6 +450,8 @@ export function PaymentForm({
     if (!validNumber(amount(value)) || !amount(value))
       return setError('مبلغ پرداختی باید عددی مثبت باشد.')
     if (date > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
+    if (forLesson && (!options.has(target) || amount(value) > a.due(forLesson)))
+      return setError('مبلغ پرداختی نمی‌تواند بیشتر از ماندهٔ این جلسه باشد.')
     const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
     const payment = {
       id,
@@ -337,32 +484,48 @@ export function PaymentForm({
           بررسی کنید.
         </p>
       )}
-      <label>
-        بابت
-        <span className="payment-target">
-          <select
-            value={target}
-            onChange={(e) => {
-              const v = e.target.value
-              setTarget(v)
-              const l = options.get(v)
-              if (!p) setValue((l ? a.due(l) : suggested).toLocaleString('fa-IR'))
-            }}
-          >
-            <option value="">{allocation()}</option>
-            {[...options.values()].map((l) => (
-              <option key={l.id} value={l.id}>
-                {allocation(l)}
-              </option>
-            ))}
-          </select>
-          <span aria-hidden="true">
-            {allocation(options.get(target))}
-            <ChevronDown />
+      {forLesson ? (
+        <div className="lesson-overview">
+          <div>
+            <b>
+              {fullDate(forLesson.date)} · {range(forLesson)}
+            </b>
+            <small>
+              شهریه {money(forLesson.fee)} · ماندهٔ جلسه {money(a.due(forLesson))}
+            </small>
+          </div>
+        </div>
+      ) : (
+        <label>
+          بابت
+          <span className="payment-target">
+            <select
+              value={target}
+              onChange={(e) => {
+                const v = e.target.value
+                setTarget(v)
+                const l = options.get(v)
+                if (!p) setValue((l ? a.due(l) : suggested).toLocaleString('fa-IR'))
+              }}
+            >
+              <option value="">{allocation()}</option>
+              {[...options.values()].map((l) => (
+                <option key={l.id} value={l.id}>
+                  {allocation(l)}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden="true">
+              {allocation(options.get(target))}
+              <ChevronDown />
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      )}
       <Toman label="مبلغ پرداختی" value={value} set={setValue} />
+      {forLesson && amount(value) < a.due(forLesson) && (
+        <small>ماندهٔ این جلسه پس از پرداخت · {money(a.due(forLesson) - amount(value))}</small>
+      )}
       <DateField label="تاریخ دریافت" value={date} onChange={setDate} />
       <label>
         یادداشت

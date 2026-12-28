@@ -3,6 +3,7 @@ import {
   Archive,
   CalendarDays,
   CalendarPlus,
+  CalendarCheck,
   ChevronLeft,
   Settings as SettingsIcon,
   Copy,
@@ -22,20 +23,9 @@ import {
   ListVideo,
 } from 'lucide-react'
 import type { Data, Student, Lesson, Payment } from './model'
-import {
-  addDays,
-  fa,
-  fullDate,
-  money,
-  nowTime,
-  range,
-  relative,
-  shortDate,
-  today,
-  until,
-  latin,
-} from './dates'
-import { account, order, removeStudent, replace, schedule, slotId, statusLabel } from './domain'
+import { addDays, fa, fullDate, money, nowTime, range, relative, shortDate, today, latin } from './dates'
+import { account, removeStudent, replace, schedule, slotId, statusLabel } from './domain'
+import { finished, LessonHistory } from './LessonHistory'
 import { hasNewLessonCollision } from '../server/validate.mjs'
 import { duplicateLessons, previewLessonMerge } from './lesson-duplicates'
 import { Calendar } from './Calendar'
@@ -56,7 +46,7 @@ const normalize = (v: string) =>
 import { StudentForm } from './StudentForm'
 import { StudentAccess } from './StudentAccess'
 import { CourseManager } from './CourseManager'
-import { LessonForm, PaymentForm } from './Forms'
+import { DeleteLesson, LessonForm, PaymentForm } from './Forms'
 import { Person, Card, Modal, Empty } from './UI'
 
 const nav = [
@@ -72,8 +62,9 @@ const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنب
 type Dialog =
   | { kind: 'access'; s: Student }
   | { kind: 'student'; s?: Student }
-  | { kind: 'payment'; s?: Student; p?: Payment }
-  | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string }
+  | { kind: 'payment'; s?: Student; p?: Payment; target?: Lesson }
+  | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string; quick?: boolean }
+  | { kind: 'deleteLesson'; s: Student; l: Lesson }
   | { kind: 'duplicate'; s: Student; slot: string }
   | { kind: 'archive' | 'remove' | 'restore'; s: Student }
 
@@ -119,6 +110,7 @@ export default function Panel({
     return () => window.removeEventListener('keydown', key)
   }, [])
   const [tab, setTab] = useState(0)
+  const [allPending, setAllPending] = useState(false)
   const [modal, open] = useState<Dialog>()
   const [undo, setUndo] = useState<Data>()
   const [notice, notify] = useState('')
@@ -146,16 +138,14 @@ export default function Panel({
   const date = today()
   const time = nowTime()
   const planned = useMemo(
-    () => schedule(data, date, addDays(date, 35)).filter((l) => l.status === 'planned'),
+    () => schedule(data, addDays(date, -7), addDays(date, 35)).filter((l) => l.status === 'planned'),
     [data, date],
   )
   useEffect(() => {
     void remind(planned).catch(() => {})
   }, [time, planned])
-  const finished = (l: Lesson) =>
-    l.date === date && until(l.time, l.minutes) !== '00:00' && until(l.time, l.minutes) <= time
-  const pending = planned.filter(finished)
-  const upcoming = planned.filter((l) => !finished(l))
+  const pending = planned.filter((l) => finished(l, date, time)).reverse()
+  const upcoming = planned.filter((l) => !finished(l, date, time))
   const next = upcoming[0]
   const student = people.get(profile)
   function go(index: number, id = '') {
@@ -187,12 +177,12 @@ export default function Panel({
     open(undefined)
     clear()
   }
-  async function commit(nextData: Data, msg: string) {
+  async function commit(nextData: Data, msg: string, strict = false) {
     let before: Data | undefined = data
     const onRebase = (latest?: Data) => {
       before = latest
     }
-    if (!(await save(nextData, { onRebase }))) return false
+    if (!(await save(nextData, { onRebase, strict }))) return false
     close()
     setUndo(before && !hasNewLessonCollision(nextData.lessons, before.lessons) ? before : undefined)
     notify(msg)
@@ -202,7 +192,8 @@ export default function Panel({
     open({ kind: 'student' })
   }
   function lesson(l: Lesson) {
-    open({ kind: 'lesson', s: people.get(l.studentId), l })
+    const quick = l.status === 'planned' && finished(l, date, time)
+    open({ kind: 'lesson', s: people.get(l.studentId), l, quick })
   }
   function visit(s: Student) {
     go(s.archived ? 4 : 1, s.id)
@@ -263,13 +254,24 @@ export default function Panel({
     )
   }
   function agenda(l: Lesson) {
+    const ready = finished(l, date, time)
     return (
       <button key={l.id} className="row" onClick={() => lesson(l)}>
-        <Person s={people.get(l.studentId)!} />
-        <span className="when">
-          {relative(l.date)}
-          <small>{range(l)}</small>
-        </span>
+        <Person
+          s={people.get(l.studentId)!}
+          sub={ready ? relative(l.date) + ' · ' + range(l) : undefined}
+        />
+        {ready ? (
+          <span className="lesson-ready">
+            <CalendarCheck />
+            ثبت نتیجه
+          </span>
+        ) : (
+          <span className="when">
+            {relative(l.date)}
+            <small>{range(l)}</small>
+          </span>
+        )}
       </button>
     )
   }
@@ -315,8 +317,13 @@ export default function Panel({
           <div className="birthday">امروز تولد {birthdays.map((s) => s.name).join(' و ')} است.</div>
         )}
         {pending.length > 0 && (
-          <Card title="جلسات امروز در انتظار ثبت" icon={<Clock3 />}>
-            {pending.map(agenda)}
+          <Card title="در انتظار ثبت نتیجه" icon={<CalendarCheck />}>
+            {pending.slice(0, allPending ? pending.length : count).map(agenda)}
+            {pending.length > count && (
+              <button type="button" className="link" onClick={() => setAllPending(!allPending)}>
+                {allPending ? 'نمایش کمتر' : 'نمایش همه (' + fa(pending.length) + ')'}
+              </button>
+            )}
           </Card>
         )}
         <div className="columns">
@@ -461,11 +468,8 @@ export default function Panel({
     const age = birth
       ? current.jy - birth.jy - Number(current.jm * 100 + current.jd < birth.jm * 100 + birth.jd)
       : s.age
-    const future = planned.filter((l) => l.studentId === s.id)
-    const history = [...a.lessons.filter((l) => !future.some((row) => row.id === l.id))].sort((a, b) =>
-      order(b, a),
-    )
-    const rows = [...future.slice(0, 1), ...history, ...future.slice(1)]
+    const studentPlan = planned.filter((l) => l.studentId === s.id)
+    const removeLesson = (l: Lesson) => open({ kind: 'deleteLesson', s, l })
     return (
       <>
         <section className="card profile">
@@ -506,7 +510,7 @@ export default function Panel({
                 onClick={() =>
                   openReminder(
                     s,
-                    future.find((l) => !finished(l)),
+                    studentPlan.find((l) => !finished(l, date, time)),
                     a.debt,
                   )
                 }
@@ -567,36 +571,19 @@ export default function Panel({
               }}
             />
           )}
-          {tab === 0 &&
-            (rows.length ? (
-              rows.map((l) => (
-                <button className="row" key={l.id} disabled={s.archived} onClick={() => lesson(l)}>
-                  <span>
-                    <b>{fullDate(l.date)}</b>
-                    <small>{range(l)}</small>
-                    {l.topic && <small>{l.topic}</small>}
-                    {l.homework && (
-                      <small>
-                        {l.completed ? 'تکلیف انجام‌شده' : 'تکلیف'} · {l.homework}
-                      </small>
-                    )}
-                  </span>
-                  <span className="when">
-                    {statusLabel[l.status]}
-                    {l.status === 'held' && (
-                      <small className={a.due(l) ? 'debt' : 'success'}>
-                        {a.due(l) ? money(a.due(l)) + ' مانده' : 'تسویه شده'}
-                      </small>
-                    )}
-                    {l.status === 'planned' && a.paid.has(l.id) && (
-                      <small className="success">پیش‌پرداخت {money(a.paid.get(l.id)!)}</small>
-                    )}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <Empty>جلسه‌ای ثبت نشده است.</Empty>
-            ))}
+          {tab === 0 && (
+            <LessonHistory
+              key={s.id}
+              student={s}
+              ledger={a}
+              date={date}
+              time={time}
+              planned={studentPlan}
+              edit={lesson}
+              remove={removeLesson}
+              pay={(target) => open({ kind: 'payment', s, target })}
+            />
+          )}
           {tab === 1 &&
             (a.payments.length ? (
               [...a.payments].reverse().map(paymentRow)
@@ -799,13 +786,34 @@ export default function Panel({
         </div>,
       )
     }
+    if (m.kind === 'deleteLesson')
+      return wrap(
+        'حذف جلسه',
+        <DeleteLesson
+          {...props}
+          lesson={m.l}
+          cancel={close}
+          save={(updated, message) => commit(updated, message, true)}
+        />,
+      )
     if (m.kind === 'lesson')
       return wrap(
-        m.l ? 'ثبت و ویرایش جلسه' : 'جلسه جدید',
-        <LessonForm key={m.l?.id} {...props} lesson={m.l} day={m.day} edit={lesson} />,
+        m.quick ? 'ثبت نتیجه کلاس' : m.l ? 'ثبت و ویرایش جلسه' : 'جلسه جدید',
+        <LessonForm
+          key={m.l?.id}
+          {...props}
+          lesson={m.l}
+          day={m.day}
+          edit={lesson}
+          quick={m.quick}
+          remove={(l) => open({ kind: 'deleteLesson', s, l })}
+        />,
       )
     if (m.kind === 'payment')
-      return wrap(m.p ? 'ویرایش پرداخت' : 'ثبت پرداخت', <PaymentForm {...props} payment={m.p} />)
+      return wrap(
+        m.target ? 'پرداخت این جلسه' : m.p ? 'ویرایش پرداخت' : 'ثبت پرداخت',
+        <PaymentForm {...props} payment={m.p} forLesson={m.target} />,
+      )
     const remove = m.kind === 'remove',
       archive = m.kind === 'archive'
     const title = remove ? 'حذف دائمی' : archive ? 'بایگانی دانش‌آموز' : 'بازگردانی دانش‌آموز'

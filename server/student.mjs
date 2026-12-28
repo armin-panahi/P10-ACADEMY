@@ -109,6 +109,7 @@ export function studentView(data, grant) {
     fee: s.fee,
     start: s.start,
     slots: s.slots.map(({ day, time, minutes }) => ({ day, time, minutes })),
+    skippedSlots: s.skippedSlots?.filter((key) => key.slice(0, 10) >= today),
     online: !!s.online,
     meeting: s.online ? s.meeting : undefined,
     learning,

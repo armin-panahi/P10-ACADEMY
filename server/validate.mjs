@@ -42,6 +42,10 @@ function date(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
+export function validSlotKey(key) {
+  return text(key, 16) && key[10] === '/' && date(key.slice(0, 10)) && time(key.slice(11))
+}
+
 function fields(row, names, optional = []) {
   return (
     row &&
@@ -87,8 +91,22 @@ function student(row) {
     fields(
       row,
       ['id', 'name', 'age', 'grade', 'phone', 'subject', 'fee', 'slots', 'start', 'archived'],
-      ['guardian', 'guardianPhone', 'joined', 'learning', 'online', 'meeting', 'birthday', 'rates'],
+      [
+        'guardian',
+        'guardianPhone',
+        'joined',
+        'learning',
+        'online',
+        'meeting',
+        'birthday',
+        'rates',
+        'skippedSlots',
+      ],
     ) &&
+    (row.skippedSlots === undefined ||
+      (Array.isArray(row.skippedSlots) &&
+        row.skippedSlots.every(validSlotKey) &&
+        new Set(row.skippedSlots).size === row.skippedSlots.length)) &&
     (row.birthday === undefined || date(row.birthday)) &&
     (row.rates === undefined ||
       (Array.isArray(row.rates) &&

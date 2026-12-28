@@ -1,5 +1,6 @@
 import type { Data, Student, Lesson, Payment } from './model.ts'
 import { addDays } from './dates.ts'
+import { validSlotKey } from '../server/validate.mjs'
 
 export const order = (a: Lesson, b: Lesson) => (a.date + a.time).localeCompare(b.date + b.time)
 export const replace = <T extends { id: string }>(rows: T[], row: T) => [
@@ -36,6 +37,9 @@ export function schedule(data: Data, from: string, to: string) {
   // Keep the original occurrence suppressed after a move. A manual entry
   // may have a UUID instead, so reserve the actual time as well.
   const overridden = new Set(data.lessons.map((l) => l.id))
+  for (const student of active) {
+    for (const key of student.skippedSlots ?? []) overridden.add(student.id + '/' + key)
+  }
   const rows = data.lessons.filter((l) => ids.has(l.studentId) && l.date >= from && l.date <= to)
   for (const row of rows) overridden.add(slotId(row))
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -52,6 +56,34 @@ export function schedule(data: Data, from: string, to: string) {
     }
   }
   return rows.sort(order)
+}
+
+export function removeLesson(data: Data, id: string): Data {
+  const lesson = data.lessons.find((l) => l.id === id)
+  if (!lesson) return data
+  const students = data.students.map((s) => {
+    if (s.id !== lesson.studentId) return s
+    // Keep only the weekly exceptions, never the removed lesson's private
+    // content. A moved occurrence can cover both an original and a new slot.
+    const skipped = new Set(s.skippedSlots)
+    if (id.startsWith(s.id + '/')) {
+      const original = id.slice(s.id.length + 1)
+      if (validSlotKey(original)) skipped.add(original)
+    }
+    const day = new Date(lesson.date).getUTCDay()
+    if (s.start <= lesson.date && s.slots.some((v) => v.day === day && v.time === lesson.time))
+      skipped.add(lesson.date + '/' + lesson.time)
+    return skipped.size === (s.skippedSlots?.length ?? 0) ? s : { ...s, skippedSlots: [...skipped] }
+  })
+  return {
+    students,
+    lessons: data.lessons.filter((l) => l.id !== id),
+    // Receipts are independent of their target. Release them to normal
+    // oldest-debt / credit allocation without manufacturing or losing money.
+    payments: data.payments.map((p) =>
+      p.studentId === lesson.studentId && p.lessonId === id ? { ...p, lessonId: null } : p,
+    ),
+  }
 }
 
 export function removeStudent(data: Data, id: string): Data {

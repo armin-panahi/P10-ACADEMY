@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { account, newLesson, removeStudent, replace, schedule, slotId } from '../src/domain.ts'
+import {
+  account,
+  newLesson,
+  removeLesson,
+  removeStudent,
+  replace,
+  schedule,
+  slotId,
+} from '../src/domain.ts'
 import { duplicateLessons, previewLessonMerge } from '../src/lesson-duplicates.ts'
 import { addDays, amount, fa, range, weekStart } from '../src/dates.ts'
 
@@ -96,6 +104,66 @@ test('a move reserves the original weekly ID and the destination, including acro
   assert.deepEqual(schedule(state, start, start), [])
   assert.deepEqual(schedule(state, day(7), day(7)), [moved])
   assert.equal(schedule(state, start, day(14)).length, 2)
+})
+
+test('removing a lesson releases its receipts to older debts and credit without changing the source', () => {
+  const held = { ...occurrence('delete', 1), topic: 'Private topic', homework: 'Practice' }
+  const prior = occurrence('prior', 0)
+  const next = occurrence('next', 7, 'planned')
+  const first = { ...payment('first', 80, held.id, day(2)), note: 'Partial' }
+  const rest = payment('rest', 20, held.id, day(5))
+  const advance = payment('advance', 40, next.id)
+  const general = payment('general', 30)
+  const original = data([prior, held, next], [general, first, rest, advance])
+  const snapshot = structuredClone(original)
+  const removed = removeLesson(original, held.id)
+  assert.deepEqual(original, snapshot)
+  assert.deepEqual(
+    removed,
+    data([prior, next], [general, { ...first, lessonId: null }, { ...rest, lessonId: null }, advance]),
+  )
+  const result = account(removed, student.id)
+  assert.deepEqual(result.held, [prior])
+  assert.equal(result.total, 170)
+  assert.equal(result.prepaid, 40)
+  assert.equal(result.debt, 0)
+  assert.equal(result.credit, 30)
+  assert.equal(removeLesson(removed, held.id), removed)
+})
+
+test('deleting a moved weekly lesson suppresses both starts without changing other students or weeks', () => {
+  const [original, destination, next] = schedule(data(), start, day(14))
+  const moved = { ...original, date: destination.date }
+  const other = { ...destination, studentId: second.id, id: 'other' }
+  const receipt = { ...payment('other-payment', 100, other.id), studentId: second.id }
+  const before = data([moved, other], [payment('advance', 100, moved.id), receipt], [student, second])
+  const after = removeLesson(before, moved.id)
+  const rows = schedule(after, start, day(14))
+  assert.deepEqual(
+    rows.filter((l) => l.studentId === student.id),
+    [next],
+  )
+  assert.deepEqual(
+    rows.filter((l) => l.studentId === second.id).map((l) => l.date),
+    [start, day(7), day(14)],
+  )
+  assert.deepEqual(after.payments[1], receipt)
+  assert.equal(account(after, student.id).prepaid, 0)
+  assert.equal(account(after, student.id).credit, 100)
+  assert.deepEqual(after.students[0].slots, student.slots)
+  assert.equal(after.students[1], second)
+  assert.equal(removeLesson(after, next.id), after)
+})
+
+test('a deleted manual weekly override stays hidden while an explicit replacement remains possible', () => {
+  const manual = occurrence('manual', 0)
+  const after = removeLesson(data([manual]), manual.id)
+  assert.deepEqual(schedule(after, start, start), [])
+  assert.equal(account(after, student.id).debt, 0)
+  const replacement = occurrence('replacement', 0)
+  const reentered = { ...after, lessons: [replacement] }
+  assert.deepEqual(schedule(reentered, start, start), [replacement])
+  assert.deepEqual(removeLesson(reentered, replacement.id), after)
 })
 
 test('reviewing a double charge never mutates the source, preserves work and all receipts, and ignores unrelated rows', () => {

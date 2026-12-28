@@ -24,6 +24,7 @@ export type Student = {
   subject: string
   fee: number
   slots: Slot[]
+  skippedSlots?: string[] // Weekly starts removed individually, YYYY-MM-DD/HH:mm.
   start: string
   archived: boolean
 }

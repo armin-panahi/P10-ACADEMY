@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mergeSave } from '../src/merge-save.ts'
-import { account, newLesson, schedule } from '../src/domain.ts'
+import { account, newLesson, removeLesson, schedule } from '../src/domain.ts'
 
 const a = {
   id: 'a',
@@ -115,4 +115,16 @@ test('a stale batch cancel, deletion or archive cannot be retried automatically'
   assert.equal(mergeSave(both, { ...both, lessons: cancelled }, remote), 'conflict')
   assert.equal(mergeSave(both, { ...both, payments: [] }, remote), 'conflict')
   assert.equal(mergeSave(both, { ...both, students: [{ ...a, archived: true }, b] }, remote), 'conflict')
+})
+
+test('a stale weekly booking cannot resurrect a deleted occurrence or lose a newer payment', () => {
+  const recurring = { ...a, slots: [{ day: 5, time: '14:00', minutes: 60 }] }
+  const initial = { ...base, students: [recurring, b] }
+  const [planned] = schedule(initial, date, date)
+  const saved = { ...initial, lessons: [planned] }
+  const deleted = removeLesson(saved, planned.id)
+  const settled = { ...saved, payments: [{ ...payment, lessonId: planned.id }] }
+  assert.equal(mergeSave(initial, settled, deleted), 'conflict')
+  assert.equal(mergeSave(saved, deleted, settled), 'conflict')
+  assert.equal(mergeSave(saved, deleted, deleted), 'applied')
 })

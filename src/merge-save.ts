@@ -30,7 +30,7 @@ function put<T extends { id: string }>(rows: T[], row: T | undefined) {
 }
 
 function terms(s: Student) {
-  return [s.fee, s.start, s.slots, !!s.online, s.meeting ?? '']
+  return [s.fee, s.start, s.slots, s.skippedSlots ?? [], !!s.online, s.meeting ?? '']
 }
 
 function timeSlot(l: Lesson) {
