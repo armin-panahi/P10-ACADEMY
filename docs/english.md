@@ -14,6 +14,10 @@ Add a student and their weekly time slots. Move individual lessons without chang
 
 Track topics, assignments, progress and private notes in each profile. Export scheduled lessons as ICS, receipts as CSV or an individual statement through the browser print dialog. Calendar exports are snapshots. Reminders require notification permission and an open, unlocked panel. Selecting a reminder opens the calendar.
 
+## Recorded courses
+
+Open **دوره‌ها** in the teacher panel to build a course, arrange lessons and upload private MP4 or WebM videos up to 1 GiB each. Select students, enable **انتشار دوره** and save. Students with active portal access can resume playback and mark lessons complete. Teachers can review completion under **پیشرفت**. This feature requires an internet connection. Keep the original videos separately. The encrypted records export excludes the library and viewing history.
+
 ## Installation and offline access
 
 Open the HTTPS site while online. Choose **نصب روی دستگاه** on the login screen or use the browser’s installation menu. On iPhone or iPad, use Safari’s Share menu and choose Add to Home Screen. Under **نصب و به‌روزرسانی** in Settings, check for updates and save open forms before applying an update. The service worker caches public app files and excludes API responses.

@@ -1,5 +1,6 @@
 import { authorize, beginAttempt, sessionCookie, sessionVersion } from '../server/auth.mjs'
-import { readData, saveData } from '../server/storage.mjs'
+import { readData, saveData, publicRevision } from '../server/storage.mjs'
+import { courseRequest, studentCatalogKey } from '../server/courses.mjs'
 import { sameRevision, validData } from '../server/validate.mjs'
 import {
   findGrant,
@@ -13,7 +14,6 @@ import {
 
 const limit = 4_000_000
 const tooLarge = Symbol('tooLarge')
-const publicRevision = (state) => state.portal?.revision ?? state.auth?.viewRevision ?? state.revision
 
 // Vercel parses JSON before invoking the function. Vite passes a raw Node stream.
 async function parseBody(req) {
@@ -84,6 +84,9 @@ export default async function handler(req, res) {
       }
     }
     const action = body?.action
+    if (action === 'courses' || action === 'studentCourses') {
+      return await courseRequest(req, body, send)
+    }
     // The portal has a separate cookie and no path to the admin snapshot or mutation handlers.
     if (action === 'studentLogout') {
       res.setHeader('Set-Cookie', studentCookie())
@@ -108,7 +111,8 @@ export default async function handler(req, res) {
         attempt.success()
         res.setHeader('Set-Cookie', studentCookie(grant))
       }
-      return send(200, { data: view })
+      const courseKey = studentCatalogKey(portal, grant.studentId)
+      return send(200, { data: view, ...(courseKey && { courseKey }) })
     }
     const login = action === 'login'
     const version = sessionVersion(req)
@@ -144,6 +148,7 @@ export default async function handler(req, res) {
       // Access changes don't invalidate open teacher forms. Conditional storage
       // writes still compare the latest physical revision, including access changes.
       const updated = await saveData(state.data, state.revision, state.auth, {
+        ...state.portal,
         grants: next,
         revision: publicRevision(state),
       })
@@ -168,7 +173,7 @@ export default async function handler(req, res) {
       if (login) auth.viewRevision = publicRevision(state)
       else if (auth) delete auth.viewRevision
       const data = hasData ? body.data : state.data
-      const portal = action === 'restore' ? undefined : retainedAccess(state.portal, data)
+      const portal = retainedAccess(state.portal, data, action === 'restore')
       state = await saveData(data, state.revision, auth, portal)
       if (!state) return send(409, 'conflict')
     }

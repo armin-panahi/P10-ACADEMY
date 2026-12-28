@@ -10,7 +10,9 @@ import { validPortal } from './student.mjs'
 const pathname = 'academy/v1.json'
 const initial = () => ({ data: { students: [], lessons: [], payments: [] }, revision: 'new' })
 
-function localFile() {
+export const publicRevision = (state) => state.portal?.revision ?? state.auth?.viewRevision ?? state.revision
+
+export function localFile() {
   if (process.env.VERCEL || process.env.NODE_ENV === 'production') return null
   return process.env.P10_DATA_FILE || join(homedir(), '.p10-academy', 'data.json')
 }

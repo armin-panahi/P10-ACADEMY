@@ -19,3 +19,4 @@ Report issues affecting the dashboard, session handling, access to the private A
 - Protect exports and old backups independently. Removing a student from the live system does not remove previously downloaded copies.
 - Student portal access starts disabled. Give the student their code privately. Anyone with that code can view the student's schedule, class links, coursework and finances. Revoke access or issue a new code from the student profile if a code or student session is exposed.
 - Teacher and student sessions are independent. Sign out of the teacher account before handing over a shared device. Student sessions last 12 hours. Changing the server signing secret requires issuing new student codes.
+- Keep course videos in the private store. The app checks enrollment and publication for each student playback request. A viewer who has received video data can still copy or record it. Removing access blocks future requests and cannot recall already delivered bytes.

@@ -997,6 +997,11 @@ dialog > p[role='alert'] {
     padding-inline: 5px;
   }
 }
+@media (max-width: 390px) {
+  nav .nav-full {
+    display: none;
+  }
+}
 @media (max-width: 365px) {
   .workspace {
     padding-inline: 10px;

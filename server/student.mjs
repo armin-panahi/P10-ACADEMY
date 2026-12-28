@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { validLibrary, retainedLibrary } from './course-model.mjs'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const lifetime = 12 * 60 * 60
@@ -71,6 +72,7 @@ export function studentSession(req) {
 
 export function validPortal(portal, data) {
   if (!Array.isArray(portal?.grants)) return false
+  if (portal.library !== undefined && !validLibrary(portal.library, data)) return false
   if (portal.revision !== undefined && !/^[\w".:/+=-]{1,256}$/.test(portal.revision)) return false
   const active = new Set(data.students.filter((s) => !s.archived).map((s) => s.id))
   const ids = new Set()
@@ -83,11 +85,12 @@ export function validPortal(portal, data) {
 
 // Student access is a separate server-side capability, never part of a
 // teacher snapshot, exported backup or offline copy.
-export function retainedAccess(portal, data) {
+export function retainedAccess(portal, data, restore = false) {
   if (!portal) return
   const active = new Set(data.students.filter((s) => !s.archived).map((s) => s.id))
-  const grants = portal.grants.filter((g) => active.has(g.studentId))
-  if (grants.length) return { grants }
+  const grants = restore ? [] : portal.grants.filter((g) => active.has(g.studentId))
+  const library = retainedLibrary(portal.library, data, restore)
+  if (grants.length || library) return { grants, ...(library && { library }) }
 }
 
 // Explicit allowlists protect private fields added to the teacher model later.

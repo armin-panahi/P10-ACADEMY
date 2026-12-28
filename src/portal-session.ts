@@ -33,7 +33,7 @@ const signingOut = 'p10-student-signing-out'
 const changed = 'p10-student-session-changed'
 
 export function useStudent() {
-  const [data, setData] = useState<Data | null>()
+  const [data, setData] = useState<(Data & { courseKey?: string }) | null>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
@@ -78,7 +78,7 @@ export function useStudent() {
         localStorage.removeItem(signingOut)
         setData(null)
       } else {
-        setData(records(body.data))
+        setData({ ...records(body.data), courseKey: body.courseKey })
         hadSession.current = true
         if (action === 'studentLogin') localStorage.setItem(changed, crypto.randomUUID())
       }

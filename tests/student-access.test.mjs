@@ -1,13 +1,16 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import handler from '../api/academy.js'
+import video from '../api/video.js'
 
-const server = createServer(handler)
+const server = createServer((req, res) =>
+  req.url.startsWith('/api/video?') ? video(req, res) : handler(req, res),
+)
 const password = randomBytes(24).toString('hex')
 const directory = mkdtempSync(join(tmpdir(), 'p10-students-'))
 let origin
@@ -303,6 +306,187 @@ for (const mode of ['archive', 'delete', 'restore']) {
     }
     assert.equal((await session(first.cookie)).status, 401)
     assert.equal((await login(code)).status, 401)
+  })
+}
+
+async function courseFixture() {
+  const { cookie, issue, save, revision, access } = await setup()
+  const file = Buffer.from('synthetic-video-for-range-tests')
+  const manage = (operation, fields = {}, teacher = cookie) =>
+    request({ action: 'courses', operation, ...fields }, teacher)
+  const student = (who, operation = 'list', fields = {}) =>
+    request({ action: 'studentCourses', operation, studentId: who.id, ...fields }, who.cookie)
+  const upload = (media, teacher = cookie) =>
+    fetch(origin + '/api/video?media=' + encodeURIComponent(media), {
+      method: 'POST',
+      headers: { cookie: teacher, origin, 'Content-Type': 'video/mp4' },
+      body: file,
+    })
+  const media = randomUUID() + '.mp4'
+  const view = (token, role = 'student', range = 'bytes=2-6', id = media) =>
+    fetch(origin + '/api/video?' + new URLSearchParams({ media: id, role }), {
+      headers: { cookie: token, range },
+    })
+  const lesson = { id: randomUUID(), title: 'Video', description: 'Practice', media, duration: 200 }
+  const draft = {
+    id: randomUUID(),
+    title: 'Private',
+    description: 'intro',
+    version: '',
+    published: false,
+    lessons: [lesson],
+    studentIds: ['first'],
+  }
+  assert.equal((await upload(media)).status, 200)
+  const initial = await manage('save', { course: draft })
+  assert.equal(initial.status, 200)
+  const first = { id: 'first', ...(await login(await issue())) }
+  const second = { id: 'second', ...(await login(await issue('second'))) }
+  const course = { ...initial.body.courses[0], published: true }
+  const progress = { lessonId: lesson.id, media, completed: false, position: 23 }
+  const publish = async () => {
+    const result = await manage('save', { course })
+    assert.equal(result.status, 200)
+    return result.body.courses[0]
+  }
+  return {
+    cookie,
+    save,
+    revision,
+    access,
+    file,
+    manage,
+    student,
+    upload,
+    view,
+    lesson,
+    draft,
+    first,
+    second,
+    course,
+    progress,
+    publish,
+  }
+}
+
+test('private courses enforce publishing, enrollment and revocation on every video read', async () => {
+  const {
+    manage,
+    student,
+    upload,
+    view,
+    lesson,
+    cookie,
+    first,
+    second,
+    file,
+    progress,
+    publish,
+    access,
+  } = await courseFixture()
+  assert.equal((await view('')).status, 401)
+  assert.equal((await view(first.cookie, 'admin')).status, 401)
+  assert.equal((await manage('list', {}, first.cookie)).status, 401)
+  assert.equal((await upload(randomUUID() + '.mp4', first.cookie)).status, 401)
+  assert.equal((await upload('../v1.json')).status, 400)
+  assert.equal((await upload(lesson.media)).status, 409)
+  assert.deepEqual((await student(first)).body, [])
+  assert.equal((await view(first.cookie)).status, 404)
+  assert.equal((await view(cookie, 'admin')).status, 206)
+  await publish()
+  assert.deepEqual((await student(second)).body, [])
+  assert.equal((await student(second, 'progress', progress)).status, 404)
+  assert.equal((await student(second, 'list', { studentId: 'first' })).status, 401)
+  assert.equal((await view(second.cookie)).status, 404)
+  assert.equal((await view(second.cookie + '; ' + cookie)).status, 404)
+  const allowed = await view(first.cookie)
+  assert.equal(allowed.status, 206)
+  assert.match(allowed.headers.get('cache-control'), /no-store/)
+  assert.equal(allowed.headers.get('content-range'), 'bytes 2-6/' + file.length)
+  assert.equal(await allowed.text(), file.subarray(2, 7).toString())
+  assert.equal((await view(first.cookie, 'student', 'bytes=9999-')).status, 416)
+  const catalog = await student(first)
+  assert.deepEqual(Object.keys(catalog.body[0]).sort(), ['description', 'id', 'lessons', 'title'])
+  assert.equal(catalog.body[0].lessons[0].media, lesson.media)
+  assert.equal((await access('revoke')).status, 200)
+  assert.equal((await view(first.cookie)).status, 404)
+  assert.equal((await student(first)).status, 401)
+  assert.equal((await manage('list')).body.courses.length, 1)
+})
+
+test('course progress survives record edits and reordering, resets on replacement and cannot overwrite a stale edit', async () => {
+  const { save, manage, student, upload, view, first, second, course, progress, publish, cookie } =
+    await courseFixture()
+  const published = await publish()
+  assert.equal((await student(first, 'progress', { ...progress, position: -1 })).status, 400)
+  assert.equal((await student(first, 'progress', progress)).status, 200)
+  assert.equal((await student(first)).body[0].lessons[0].position, 23)
+  assert.equal((await manage('save', { course })).status, 409)
+  assert.equal((await manage('delete', { course })).status, 409)
+  const next = structuredClone(data)
+  next.students[1].name = 'Changed'
+  const stored = await save(next)
+  assert.equal(stored.status, 200)
+  assert.deepEqual(stored.body.data, next)
+  assert.ok(!JSON.stringify(stored.body).includes(progress.media))
+  const extra = { ...published.lessons[0], media: randomUUID() + '.mp4', id: randomUUID() }
+  assert.equal((await upload(extra.media)).status, 200)
+  const updated = await manage('save', {
+    course: { ...published, studentIds: ids, lessons: [extra, ...published.lessons] },
+  })
+  assert.equal(updated.status, 200)
+  assert.equal((await student(first)).body[0].lessons[1].position, 23)
+  assert.equal((await student(second)).body[0].lessons[1].position, 0)
+  const replacement = { ...extra, id: progress.lessonId, media: randomUUID() + '.mp4' }
+  assert.equal((await upload(replacement.media)).status, 200)
+  const result = await manage('save', { course: { ...updated.body.courses[0], lessons: [replacement] } })
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.body.progress, [])
+  assert.equal((await student(first, 'progress', progress)).status, 404)
+  assert.equal((await view(cookie, 'admin')).status, 404)
+  assert.equal((await manage('delete', { course: result.body.courses[0] })).status, 200)
+  assert.deepEqual((await student(first)).body, [])
+  assert.deepEqual(readdirSync(process.env.P10_DATA_FILE + '.videos'), [])
+})
+
+test('library rejects invalid assignments, duplicate lessons and unreserved files, and discards only pending uploads', async () => {
+  const { manage, course, lesson, cookie, upload, view } = await courseFixture()
+  for (const patch of [
+    { studentIds: ['unknown'] },
+    { studentIds: ['first', 'first'] },
+    { title: ' ' },
+    { lessons: [] },
+    { lessons: [lesson, lesson] },
+    { lessons: [{ ...lesson, media: randomUUID() + '.mp4' }] },
+    { notes: 'unexpected' },
+  ])
+    assert.equal((await manage('save', { course: { ...course, ...patch } })).status, 400)
+  const unused = randomUUID() + '.mp4'
+  assert.equal((await upload(unused)).status, 200)
+  assert.equal((await manage('discard', { media: unused })).status, 200)
+  assert.equal((await manage('discard', { media: lesson.media })).status, 200)
+  assert.equal((await view(cookie, 'admin')).status, 206)
+  assert.deepEqual(readdirSync(process.env.P10_DATA_FILE + '.videos'), [lesson.media])
+})
+
+for (const mode of ['archive', 'delete', 'restore']) {
+  test('course library survives ' + mode + ' without leaving active access', async () => {
+    const { first, student, progress, publish, view, cookie, save, revision } = await courseFixture()
+    await publish()
+    assert.equal((await student(first, 'progress', progress)).status, 200)
+    const next = structuredClone(data)
+    if (mode === 'archive') next.students[0].archived = true
+    if (mode === 'delete') for (const rows of Object.values(next)) rows.shift()
+    const result =
+      mode === 'restore'
+        ? await request({ action: 'restore', currentPassword: password, data, revision }, cookie)
+        : await save(next)
+    assert.equal(result.status, 200)
+    assert.equal((await view(first.cookie)).status, 404)
+    const library = JSON.parse(readFileSync(process.env.P10_DATA_FILE)).portal.library
+    assert.deepEqual(library.courses[0].studentIds, [])
+    assert.equal(library.progress.length, mode === 'delete' ? 0 : 1)
+    assert.equal(library.courses[0].lessons[0].media, progress.media)
   })
 }
 

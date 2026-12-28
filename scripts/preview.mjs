@@ -30,6 +30,7 @@ if (!values.local) {
   delete process.env.P10_LOCAL_PREVIEW
 }
 const { default: api } = await import('../api/academy.js')
+const { default: video } = await import('../api/video.js')
 const { headers } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
 const common = headers.find((rule) => rule.source === '/(.*)').headers
 
@@ -48,6 +49,7 @@ const server = await preview({
       name: 'p10-preview-api',
       configurePreviewServer(server) {
         server.middlewares.use('/api/academy', api)
+        server.middlewares.use('/api/video', video)
       },
     },
   ],

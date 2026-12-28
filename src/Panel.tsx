@@ -19,6 +19,7 @@ import {
   RotateCcw,
   ArrowRight,
   GraduationCap,
+  ListVideo,
 } from 'lucide-react'
 import type { Data, Student, Lesson, Payment } from './model'
 import {
@@ -52,6 +53,7 @@ const normalize = (v: string) =>
     .replace(/[\s\u200c-]/g, '')
 import { StudentForm } from './StudentForm'
 import { StudentAccess } from './StudentAccess'
+import { CourseManager } from './CourseManager'
 import { LessonForm, PaymentForm } from './Forms'
 import { Person, Card, Modal, Empty } from './UI'
 
@@ -61,7 +63,9 @@ const nav = [
   ['تقویم کلاس‌ها', CalendarDays],
   ['امور مالی', Wallet],
   ['بایگانی', Archive],
+  ['دوره‌ها', ListVideo],
 ] as const
+const views = ['', 'students', 'calendar', 'finance', '', 'courses']
 const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
 type Dialog =
   | { kind: 'access'; s: Student }
@@ -94,7 +98,7 @@ export default function Panel({
 }: Props) {
   const [page, setPage] = useState(() => {
     const view = new URLSearchParams(location.search).get('view')
-    return view === 'calendar' ? 2 : view === 'students' ? 1 : view === 'finance' ? 3 : 0
+    return Math.max(0, views.indexOf(view ?? ''))
   })
   const [profile, setProfile] = useState('')
   const [query, setQuery] = useState('')
@@ -171,7 +175,7 @@ export default function Panel({
   })
   useEffect(() => {
     const url = new URL(location.href)
-    const view = ['', 'students', 'calendar', 'finance'][page]
+    const view = views[page]
     if (view) url.searchParams.set('view', view)
     else url.searchParams.delete('view')
     history.replaceState(null, '', url)
@@ -709,10 +713,10 @@ export default function Panel({
         <strong>{s.name}</strong>
         <p>
           {remove
-            ? 'تمام مشخصات، جلسات، پرداخت‌ها، بدهی‌ها و اعتبار این دانش‌آموز برای همیشه حذف می‌شود. این کار قابل بازگشت نیست. فایل‌های پشتیبان قبلی روی دستگاه تغییری نمی‌کنند.'
+            ? 'تمام مشخصات، جلسات، پرداخت‌ها، بدهی‌ها، اعتبار و پیشرفت دوره‌های این دانش‌آموز برای همیشه حذف می‌شود. این کار قابل بازگشت نیست. فایل‌های پشتیبان قبلی روی دستگاه تغییری نمی‌کنند.'
             : archive
-              ? 'پرونده و سوابق حفظ می‌شوند. کلاس‌ها از برنامه پنهان و دسترسی دانش‌آموز پس از همگام‌سازی لغو می‌شود.'
-              : 'پرونده و برنامهٔ هفتگی دوباره فعال می‌شود. برای ورود دانش‌آموز باید کد جدید صادر کنید.'}
+              ? 'پرونده و سوابق حفظ می‌شوند. کلاس‌ها از برنامه پنهان و دسترسی به پنل و دوره‌ها پس از همگام‌سازی لغو می‌شود.'
+              : 'پرونده و برنامهٔ هفتگی دوباره فعال می‌شود. برای ورود دانش‌آموز کد جدید صادر کنید و دوره‌های او را دوباره انتخاب کنید.'}
         </p>
         <div className="pair">
           <button
@@ -745,9 +749,22 @@ export default function Panel({
         <Brand />
         <nav>
           {nav.map(([title, Icon], i) => (
-            <button key={title} aria-current={page === i ? 'page' : undefined} onClick={() => go(i)}>
+            <button
+              key={title}
+              aria-label={title}
+              aria-current={page === i ? 'page' : undefined}
+              onClick={() => go(i)}
+            >
               <Icon />
-              <span>{title}</span>
+              <span>
+                {i === 2 ? (
+                  <>
+                    تقویم<span className="nav-full"> کلاس‌ها</span>
+                  </>
+                ) : (
+                  title
+                )}
+              </span>
             </button>
           ))}
         </nav>
@@ -776,7 +793,7 @@ export default function Panel({
                 {nav[page]![0]}
               </button>
             )}
-            <h1>{student?.name ?? nav[page]![0]}</h1>
+            <h1>{student?.name ?? (page === 5 ? 'دوره‌های ضبط‌شده' : nav[page]![0])}</h1>
             <span>{student ? <bdi>{student.subject}</bdi> : fullDate(date)}</span>
           </div>
           {!student &&
@@ -801,6 +818,11 @@ export default function Panel({
           />
         ) : page === 3 ? (
           finance()
+        ) : page === 5 ? (
+          <CourseManager
+            data={data}
+            disabled={!!(device.fault || device.disconnected || device.copy?.pending || busy)}
+          />
         ) : (
           students()
         )}

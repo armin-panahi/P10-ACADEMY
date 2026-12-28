@@ -19,7 +19,9 @@ export default defineConfig(({ mode }) => ({
         const env = loadEnv(mode, process.cwd(), ['ADMIN_', 'P10_'])
         for (const [key, value] of Object.entries(env)) process.env[key] ??= value
         const { default: api } = await import('./api/academy.js')
+        const { default: video } = await import('./api/video.js')
         server.middlewares.use('/api/academy', api)
+        server.middlewares.use('/api/video', video)
       },
     },
   ],

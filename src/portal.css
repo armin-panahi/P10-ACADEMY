@@ -507,13 +507,14 @@
     color: var(--sp-green);
   }
 }
-@media (max-width: 950px) {
+@media (max-width: 1050px) {
   .sp-nav {
     gap: 5px;
   }
   .sp-nav button {
     font-size: 15px;
-    padding: 0 7px;
+    padding: 0 6px;
+    white-space: nowrap;
   }
   .sp-logo {
     font-size: 17px;

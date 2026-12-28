@@ -27,6 +27,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useStudent } from './portal-session'
+import { StudentCourses } from './StudentCourses'
 import { usePwa, setTheme, applyUpdate } from './install'
 import { Brand, Empty, Modal } from './UI'
 import { addDays, fa, fullDate, money, nowTime, range, shortDate, today, until } from './dates'
@@ -42,6 +43,7 @@ const tabs = [
   ['تکالیف', ClipboardList],
   ['پیشرفت', Layers],
   ['مالی', Wallet],
+  ['دوره‌ها', PlaySquare],
 ] as const
 const filters = ['پیش رو', 'گذشته', 'لغو و غیبت']
 const workFilters = ['همه', 'در انتظار', 'انجام شده']
@@ -248,13 +250,14 @@ function Dashboard({
   logout,
   refresh,
 }: {
-  data: Data
+  data: Data & { courseKey?: string }
   busy: boolean
   logout: () => void
   refresh: () => void
 }) {
   const student = data.students[0]!
   const [page, setPage] = useState(0)
+  const [courseRefresh, setCourseRefresh] = useState(0)
   const [filter, setFilter] = useState(0)
   const [limit, setLimit] = useState(12)
   const [selection, setSelection] = useState<string>()
@@ -591,7 +594,7 @@ function Dashboard({
                 سلام، <bdi>{student.name}</bdi>!
               </>
             ) : (
-              ['', 'کلاس‌های من', 'تکالیف من', 'پیشرفت من', 'حساب من'][page]
+              ['', 'کلاس‌های من', 'تکالیف من', 'پیشرفت من', 'حساب من', 'دوره‌های ضبط‌شده'][page]
             )}
           </h1>
           <div>
@@ -601,7 +604,10 @@ function Dashboard({
               title="تازه‌سازی"
               aria-label="تازه‌سازی اطلاعات"
               disabled={busy}
-              onClick={refresh}
+              onClick={() => {
+                if (page === 5) setCourseRefresh((n) => n + 1)
+                refresh()
+              }}
             >
               <RefreshCw />
             </button>
@@ -636,6 +642,8 @@ function Dashboard({
           </Card>
         ) : page === 3 ? (
           learning()
+        ) : page === 5 ? (
+          <StudentCourses studentId={student.id} key={courseRefresh + '-' + (data.courseKey ?? '')} />
         ) : (
           finances()
         )}

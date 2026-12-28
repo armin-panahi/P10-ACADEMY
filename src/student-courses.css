@@ -1,0 +1,239 @@
+.sp-card.sc-empty {
+  padding: clamp(32px, 7vw, 78px) 18px;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.9;
+}
+.sc-empty h2 {
+  justify-content: center;
+  color: var(--ink);
+  margin: 14px 0 4px;
+}
+.sc-empty > svg,
+.sc-icon {
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: 16px;
+  flex: none;
+}
+.sc-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.sc-library {
+  align-items: stretch;
+}
+.sp-card.sc-tile,
+.sp-card.sc-viewer {
+  padding-block: clamp(16px, 1.7vw, 24px);
+}
+.sc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sc-intro,
+.sc-top,
+.sc-tile footer,
+.sc-viewer footer,
+.sc-alert {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sc-intro small {
+  margin-top: 4px;
+}
+.sc-top button,
+.sc-tile footer button {
+  flex-shrink: 0;
+}
+.sc-top h2,
+.sc-intro > div,
+.sc-tile footer .sp-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sc-detail p,
+.sc-excerpt {
+  color: var(--muted);
+  line-height: 1.95;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sc-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sc-meter {
+  font-size: 14px;
+  margin-block: 14px;
+}
+.sc-tile .sc-meter {
+  margin: auto 0 0;
+}
+.sc-tile footer,
+.sc-viewer footer {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+[data-theme='dark'] .sc-viewer .secondary {
+  transition: none;
+}
+.sc-tile footer {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  font-size: 15px;
+}
+.sc-tile footer small {
+  margin: 0;
+}
+.sc-top {
+  margin-bottom: 15px;
+}
+.sc-top h2 {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 14px;
+}
+.sc-grid {
+  display: grid;
+  align-items: start;
+  gap: var(--sp-gap);
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+}
+.sc-viewer video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 13px;
+  background: #101523;
+  object-fit: contain;
+}
+.sc-viewer h2 {
+  margin: 18px 0 6px;
+}
+.sc-viewer footer {
+  justify-content: space-between;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sc-viewer [aria-pressed='true'] svg,
+.sc-list .sp-row > svg,
+.sc-list .sp-row[aria-current] {
+  color: var(--sp-green);
+}
+.sc-list {
+  position: relative;
+  max-height: 55dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-inline: 5px;
+  margin-inline: -5px;
+}
+.sc-list .sp-row {
+  min-height: 60px;
+  padding: 12px 8px;
+  gap: 10px;
+  font-size: 15px;
+}
+.sc-list .sp-row[aria-current] {
+  border-radius: 12px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sp-green) 8%, transparent);
+}
+.sc-list [aria-current] + .sp-row {
+  border-color: transparent;
+}
+.sc-list .sp-number {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.sc-list [aria-current] .sp-number {
+  background: var(--sp-green);
+  color: var(--surface);
+}
+.sc-list .sp-text strong {
+  white-space: normal;
+}
+.sc-list small:empty {
+  display: none;
+}
+.sc-playlist details {
+  padding: 14px 0 5px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.sc-playlist p {
+  margin-top: 8px;
+}
+.sc-alert {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.sc-viewer .sc-alert {
+  margin-top: 10px;
+}
+.sc-alert button {
+  min-height: 38px;
+  font-weight: 750;
+}
+@media (max-width: 850px) {
+  .sc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-list {
+    max-height: none;
+  }
+}
+@media (max-width: 760px) {
+  .sc-tile {
+    gap: 12px;
+  }
+  .sc-tile .primary,
+  .sc-viewer footer button {
+    font-size: 14px;
+    min-height: 44px;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .sc-tile footer,
+  .sc-top,
+  .sc-intro {
+    gap: 10px;
+  }
+  .sc-top h2 {
+    font-size: 16px;
+    padding-inline-start: 10px;
+  }
+  .sc-icon {
+    width: 46px;
+    height: 46px;
+    padding: 10px;
+  }
+  .sc-tile footer,
+  .sc-detail p,
+  .sc-excerpt {
+    font-size: 14px;
+  }
+  .sc-tile small,
+  .sc-meter {
+    font-size: 13px;
+  }
+  .sc-viewer video {
+    width: calc(100% + 16px);
+    margin-inline: -8px;
+    margin-top: -8px;
+  }
+}
+@media (max-width: 355px) {
+  .sc-viewer footer button {
+    flex-grow: 1;
+  }
+}

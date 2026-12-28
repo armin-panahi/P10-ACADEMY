@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, unlinkSync } from 'node:fs'
+import { readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -59,6 +59,111 @@ const heldLessonDraft = async (page, topic) => {
   await dialog.getByLabel('مبحث تدریس‌شده').fill(topic)
 }
 
+test(
+  'teacher publishes a private video and a mobile student resumes and completes the lesson',
+  { timeout: 90000 },
+  async (t) => {
+    const { p, base, browser } = await preview(t, '4295')
+    const student = 'نیکا نمونه'
+    await saveStudent(await studentDraft(p, student))
+    await p.getByText(student, { exact: true }).click()
+    await click(p, 'پنل دانش‌آموز')
+    await click(p, 'فعال‌سازی پنل')
+    const code = await p.locator('dialog .student-access code').innerText()
+    await click(p, 'بستن')
+    await click(p, 'دوره‌ها')
+    await click(p, 'دوره جدید')
+    await p.locator('#cm-title').fill('کارگاه پایتون')
+    await p.getByLabel('توضیحات دوره').fill('اولین برنامه را با هم می‌نویسیم.')
+    await click(p, 'افزودن درس')
+    await p.locator('#cm-lesson-title').fill('متغیرها')
+    // Record an original, silent sample in Chrome. No hosted media, binary fixture or codec tool.
+    const bytes = await p.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 320
+      canvas.height = 180
+      const draw = canvas.getContext('2d')
+      const stream = canvas.captureStream(12)
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' })
+      const recorded = new Promise((resolve) => {
+        recorder.ondataavailable = (e) => resolve(e.data)
+      })
+      recorder.start()
+      for (let i = 0; i < 32; i++) {
+        draw.fillStyle = '#19264e'
+        draw.fillRect(0, 0, 320, 180)
+        draw.font = 'bold 22px monospace'
+        draw.fillStyle = '#ffcb48'
+        draw.fillText('count = ' + i, 85, 96)
+        await new Promise((resolve) => setTimeout(resolve, 90))
+      }
+      recorder.stop()
+      const blob = await recorded
+      stream.getTracks().forEach((t) => t.stop())
+      return Array.from(new Uint8Array(await blob.arrayBuffer()))
+    })
+    const file = { name: 'recording.webm', mimeType: 'video/webm', buffer: Buffer.from(bytes) }
+    await p.locator('dialog input[type=file]').setInputFiles(file)
+    await click(p, 'پیش‌نمایش ویدئو')
+    await p.waitForFunction(() => document.querySelector('dialog video')?.readyState >= 1)
+    await p.setViewportSize({ width: 360, height: 800 })
+    await verifyLayout(p)
+    assert.equal(await p.locator('dialog').evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+    await p.locator('.cm-enrollment summary').click()
+    await p.locator('.cm-people input').check()
+    await p.getByLabel('انتشار دوره').check()
+    await saveDialog(p, 'ذخیره دوره')
+    await p.locator('.cm-item').getByText('کارگاه پایتون').waitFor()
+    await verifyLayout(p)
+    const client = await browser.newContext({ viewport: { width: 375, height: 812 } })
+    client.setDefaultTimeout(15000)
+    const page = await client.newPage()
+    await page.goto(base + '/?view=student')
+    await page.locator('input[name=studentCode]').fill(code)
+    await click(page, 'ورود')
+    await click(page, 'دوره‌ها')
+    await click(page, 'شروع دوره')
+    await verifyLayout(page)
+    const player = page.locator('.sc-viewer video')
+    await player.evaluate((v) => v.play())
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime >= 1)
+    const persisted = () =>
+      page.waitForResponse(
+        (r) =>
+          r.url() === base + '/api/academy' &&
+          r.request().method() === 'POST' &&
+          r.request().postDataJSON().operation === 'progress',
+      )
+    const paused = persisted()
+    await player.evaluate((v) => v.pause())
+    assert.equal((await paused).status(), 200)
+    await page.reload()
+    await click(page, 'دوره‌ها')
+    await click(page, 'ادامه یادگیری')
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime >= 1)
+    await page.setViewportSize({ width: 320, height: 680 })
+    await verifyLayout(page)
+    const completed = persisted()
+    await click(page, 'تکمیل درس')
+    assert.equal((await completed).status(), 200)
+    await click(page, 'همه دوره‌ها')
+    await button(page, 'مرور دوره').waitFor()
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await verifyLayout(page)
+    await p.setViewportSize({ width: 1366, height: 900 })
+    await click(p, 'به‌روزرسانی دوره‌ها')
+    await click(p, 'پیشرفت')
+    await p.getByText('۱ از ۱ درس', { exact: true }).waitFor()
+    await click(p, 'بستن')
+    await click(p, 'ویرایش دوره')
+    await click(p, 'حذف دوره')
+    await saveDialog(p, 'تأیید حذف')
+    await click(page, 'تازه‌سازی اطلاعات')
+    await page.getByText('هنوز دوره‌ای نداری').waitFor()
+    await client.close()
+  },
+)
+
 async function preview(t, port) {
   const base = 'http://127.0.0.1:' + port
   const data = join(tmpdir(), 'p10-browser-' + randomUUID() + '.json')
@@ -78,6 +183,7 @@ async function preview(t, port) {
       server.kill()
       await done
     }
+    rmSync(data + '.videos', { recursive: true, force: true })
     try {
       unlinkSync(data)
     } catch (e) {
