@@ -15,6 +15,17 @@
 .cm-library .toast {
   pointer-events: none;
 }
+.cm-library .icon {
+  width: 44px;
+  min-height: 44px;
+}
+.cm-library :is(.link, .segments button),
+.cm-enrollment summary {
+  min-height: 44px;
+}
+.cm-enrollment summary {
+  padding-block: 10px;
+}
 
 .cm-start p {
   max-width: 39ch;
@@ -204,9 +215,8 @@
 }
 
 .cm-toggle span {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .cm-toggle[aria-expanded='true'] svg {
@@ -269,6 +279,14 @@
 .cm-people .check:has(:checked) {
   background: var(--cream);
 }
+.cm-people .check b,
+.cm-people .check small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cm-people .check small {
+  max-width: 45%;
+}
 
 .cm-people input {
   flex-shrink: 0;
@@ -327,8 +345,19 @@
     justify-self: end;
   }
 
-  .cm-editor .cm-line .icon {
-    width: 36px;
+  .cm-lesson > .cm-line {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .cm-lesson .cm-toggle {
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+  .cm-toggle small {
+    margin-inline-start: auto;
+  }
+  .cm-editor .cm-lesson:only-of-type > .cm-line > .icon:disabled {
+    display: none;
   }
 
   .cm-detail {
@@ -342,5 +371,32 @@
 
   .cm-footer .pair button {
     padding-inline: 6px;
+  }
+}
+@media (max-height: 480px) {
+  .cm-library dialog[open]:has(.cm-editor) {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 0 12px;
+    scroll-padding-block: 60px 12px;
+  }
+  .cm-library dialog[open]:has(.cm-editor) > header {
+    position: sticky;
+    top: 0;
+    min-height: 52px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    z-index: 3;
+  }
+  .cm-library .cm-editor {
+    overflow: visible;
+  }
+  .cm-library dialog[open] > p[role='alert'] {
+    position: static;
+  }
+  .cm-editor .cm-people {
+    max-height: none;
   }
 }

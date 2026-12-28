@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, rmSync, unlinkSync } from 'node:fs'
+import { readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { responsiveFixture, verifyResponsive } from './responsive.mjs'
 
 const pass = randomUUID()
 const key = randomUUID()
@@ -141,6 +142,13 @@ test(
     await click(page, 'دوره‌ها')
     await click(page, 'ادامه یادگیری')
     await page.waitForFunction(() => document.querySelector('video')?.currentTime >= 1)
+    await page.setViewportSize({ width: 667, height: 375 })
+    await page.waitForFunction(() => {
+      const box = document.querySelector('.sc-viewer video').getBoundingClientRect()
+      return (
+        box.top >= -1 && box.bottom <= document.querySelector('.sp-nav').getBoundingClientRect().top + 1
+      )
+    })
     await page.setViewportSize({ width: 320, height: 680 })
     await verifyLayout(page)
     const completed = persisted()
@@ -164,9 +172,18 @@ test(
   },
 )
 
-async function preview(t, port) {
+test(
+  'responsive teacher and student workflows keep data and controls within reach',
+  { timeout: 120000 },
+  async (t) => {
+    await verifyResponsive(await preview(t, '4297', responsiveFixture()))
+  },
+)
+
+async function preview(t, port, seed) {
   const base = 'http://127.0.0.1:' + port
   const data = join(tmpdir(), 'p10-browser-' + randomUUID() + '.json')
+  if (seed) writeFileSync(data, JSON.stringify(seed), { flag: 'wx' })
   const server = spawn(process.execPath, ['scripts/preview.mjs', '--port', port], {
     env: {
       ...process.env,

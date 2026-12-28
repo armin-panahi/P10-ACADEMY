@@ -172,6 +172,11 @@
 .sc-playlist p {
   margin-top: 8px;
 }
+.sc-playlist summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
 .sc-alert {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -181,7 +186,7 @@
   margin-top: 10px;
 }
 .sc-alert button {
-  min-height: 38px;
+  min-height: 44px;
   font-weight: 750;
 }
 @media (max-width: 850px) {
@@ -235,5 +240,11 @@
 @media (max-width: 355px) {
   .sc-viewer footer button {
     flex-grow: 1;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc-viewer video:not(:fullscreen) {
+    scroll-margin-top: calc(10px + env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--sp-clearance) - env(safe-area-inset-top) - 20px);
   }
 }

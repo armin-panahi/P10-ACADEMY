@@ -150,6 +150,15 @@ function VideoLesson({
   useLayoutEffect(() => {
     const video = player.current!
     video.focus({ preventScroll: true })
+    // Keep the native controls above the navigation on a phone turned sideways.
+    const landscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)')
+    const fitPlayer = () => {
+      if (landscape.matches && video.getBoundingClientRect().bottom > 0) {
+        video.scrollIntoView({ block: 'start' })
+      }
+    }
+    fitPlayer()
+    landscape.addEventListener('change', fitPlayer)
     const flush = () => checkpoint(video)
     const hide = () => {
       if (document.hidden) flush()
@@ -157,6 +166,7 @@ function VideoLesson({
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', hide)
     return () => {
+      landscape.removeEventListener('change', fitPlayer)
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', hide)
       flush()

@@ -361,12 +361,24 @@ dialog header,
   font-weight: 550;
   line-height: 1.8;
 }
-.hero i {
-  display: inline-block;
-  height: 1em;
-  vertical-align: middle;
-  border-right: 1px solid #a48d55;
-  margin: 0 14px;
+.hero-session p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.hero-session p > bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hero-session p span {
+  font-weight: 650;
+  color: #484129;
+}
+.hero-session p span bdi {
+  white-space: nowrap;
+}
+.hero-session > div {
+  width: 54%;
 }
 .hero button {
   color: var(--ink);
@@ -479,6 +491,20 @@ dialog header,
   font-size: 15px;
   flex-shrink: 0;
 }
+.balance-row,
+.payment {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.balance-row .person,
+.payment > span {
+  flex: 1 1 min(150px, 52%);
+}
+.balance-row > b,
+.payment > b {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
 .row .when {
   max-width: 50%;
 }
@@ -519,9 +545,59 @@ dialog header,
 }
 .profile {
   padding-block: 22px;
+  container-type: inline-size;
 }
-.actions {
-  flex-wrap: wrap;
+.profile .actions {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.profile .actions > button {
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: 15px;
+  gap: 6px;
+}
+.profile .archived-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 540px;
+}
+@container (max-width: 995px) {
+  .profile .actions:not(.archived-actions) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .profile .actions:not(.archived-actions) > button:last-of-type {
+    grid-column: span 2;
+  }
+}
+@container (max-width: 560px) {
+  .profile .actions:not(.archived-actions) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .profile .actions:not(.archived-actions) > button {
+    grid-column: span 2;
+  }
+  .profile .actions:not(.archived-actions) > button:nth-of-type(-n + 4) {
+    grid-column: span 3;
+  }
+}
+@container (max-width: 410px) {
+  .profile .actions,
+  .profile .actions:not(.archived-actions) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profile .actions > button {
+    font-size: 14px;
+    padding-inline: 4px;
+    gap: 5px;
+  }
+  .profile .actions:not(.archived-actions) > button,
+  .profile .actions:not(.archived-actions) > button:nth-of-type(-n + 4) {
+    grid-column: auto;
+  }
+  .profile .actions > button:last-of-type {
+    grid-column: 1 / -1;
+  }
 }
 .stats {
   border-top: 1px solid var(--line);
@@ -556,6 +632,8 @@ dialog header,
 }
 .info b {
   font-size: 15px;
+  text-align: left;
+  max-width: 63%;
 }
 .info span + span {
   border-top: 1px solid var(--line);
@@ -795,11 +873,11 @@ dialog > p[role='alert'] {
   .hero img {
     width: 42%;
   }
-  .hero i {
-    margin: 0 8px;
-  }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 540px) {
+  html:has(.shell) {
+    scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
   .shell {
     padding: 0 0 calc(76px + env(safe-area-inset-bottom));
   }
@@ -845,6 +923,8 @@ dialog > p[role='alert'] {
     border: 0;
     font-size: 13px;
     padding: 8px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .logout svg {
     width: 17px;
@@ -853,6 +933,8 @@ dialog > p[role='alert'] {
     padding: 10px 16px 16px;
     gap: 16px;
   }
+}
+@media (max-width: 760px) {
   .top {
     padding: 0;
   }
@@ -865,7 +947,7 @@ dialog > p[role='alert'] {
   .hero button {
     padding: 9px 13px;
     font-size: 14px;
-    min-height: 42px;
+    min-height: 44px;
     gap: 6px;
   }
   .primary svg,
@@ -895,10 +977,6 @@ dialog > p[role='alert'] {
   .hero img {
     width: 46%;
     left: -2%;
-  }
-  .hero i {
-    display: block;
-    height: 0;
   }
   .card {
     padding: 4px 15px 7px;
@@ -952,24 +1030,51 @@ dialog > p[role='alert'] {
   dialog {
     padding: 18px;
   }
-  .actions {
+}
+@media (max-width: 520px) {
+  .hero-session {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    column-gap: 8px;
+    align-content: center;
+  }
+  .hero-session > div,
+  .hero-session p {
+    display: contents;
+  }
+  .hero-session strong,
+  .hero-session .hero-controls {
+    grid-column: 1 / -1;
+  }
+  .hero-session h2,
+  .hero-session p > * {
+    grid-column: 1;
+    text-align: right;
+  }
+  .hero-session p > span {
+    margin-top: 3px;
+  }
+  .hero-session img {
+    position: static;
+    grid-column: 2;
+    grid-row: 2 / 5;
+    transform: none;
+    width: 100%;
+    height: auto;
   }
 }
 @media (max-width: 480px) {
   .card h2 {
     font-size: 16px;
   }
-  .hero img {
+  .hero:not(.hero-session) img {
     width: 47%;
     left: -1%;
   }
   .hero h2 {
     font-size: 21px;
   }
-  .hero div {
+  .hero:not(.hero-session) div {
     width: 59%;
   }
   .hero {

@@ -122,7 +122,7 @@ export function Reports({ data }: { data: Data }) {
             ) : (
               <>
                 {report.rows.slice(0, limit).map(({ payment: p, student: s }) => (
-                  <div key={p.id} className="rep-line">
+                  <div key={p.id} className="rep-line rep-payment">
                     <div>
                       <b>{s.name}</b>
                       <small>
@@ -201,13 +201,13 @@ function StatementContent({ data, s }: StatementProps) {
             <tbody>
               {ledger.held.map((l) => (
                 <tr key={l.id}>
-                  <td>
+                  <td data-label="جلسه">
                     {jalaliDate(l.date)}
                     <small>{fa(l.time)}</small>
                   </td>
-                  <td>{amount(l.fee)}</td>
-                  <td>{amount(ledger.paid.get(l.id) ?? 0)}</td>
-                  <td>{amount(ledger.due(l))}</td>
+                  <td data-label="شهریه">{amount(l.fee)}</td>
+                  <td data-label="پرداختی">{amount(ledger.paid.get(l.id) ?? 0)}</td>
+                  <td data-label="مانده">{amount(ledger.due(l))}</td>
                 </tr>
               ))}
             </tbody>
@@ -231,9 +231,9 @@ function StatementContent({ data, s }: StatementProps) {
                 const unused = p.amount - rows.reduce((n, r) => n + r.amount, 0)
                 return (
                   <tr key={p.id}>
-                    <td>{jalaliDate(p.date)}</td>
-                    <td>{amount(p.amount)}</td>
-                    <td>
+                    <td data-label="تاریخ">{jalaliDate(p.date)}</td>
+                    <td data-label="مبلغ">{amount(p.amount)}</td>
+                    <td data-label="محل مصرف و اعتبار" className="rep-allocations">
                       {rows.map(({ lesson: l, amount: value }) => (
                         <small key={l.id}>
                           {l.status === 'planned' ? 'پیش‌پرداخت' : 'جلسه'} {jalaliDate(l.date)} ساعت{' '}

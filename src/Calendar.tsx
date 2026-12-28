@@ -135,7 +135,7 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
         {overlaps.length > 0 && (
           <span className="cal-warning">
             <TriangleAlert />
-            تداخل با {names(overlaps)}
+            <span>تداخل با {names(overlaps)}</span>
           </span>
         )}
       </button>
@@ -250,7 +250,12 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
       {view === 'month' && (
         <div className="cal-month">
           {weekdays.map((name) => (
-            <span key={name}>{name}</span>
+            <span key={name}>
+              <span className="cal-day-name">{name}</span>
+              <abbr title={name} aria-label={name}>
+                {name[0]}
+              </abbr>
+            </span>
           ))}
           {Array.from({ length: leading }, (_, i) => (
             <span key={i} aria-hidden />

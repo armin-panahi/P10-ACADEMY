@@ -25,6 +25,7 @@ kbd {
   border-radius: 6px;
   padding: 4px;
   margin-right: auto;
+  white-space: nowrap;
 }
 .hero .hero-controls {
   display: flex;
@@ -39,6 +40,7 @@ kbd {
 }
 .hero a {
   display: flex;
+  min-height: 44px;
   gap: 7px;
   align-items: center;
   font-size: 15px;
@@ -88,6 +90,13 @@ kbd {
 .learning .row small {
   flex-shrink: 0;
 }
+.learning .row > b {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+.learning .row > small {
+  max-width: 40%;
+}
 .meter progress {
   flex: 1;
   accent-color: #248570;
@@ -96,8 +105,12 @@ kbd {
 .topic-edit {
   display: grid;
   gap: 8px;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 40px;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.7fr) 44px;
   align-items: center;
+}
+.topic-edit button.icon {
+  width: 44px;
+  height: 44px;
 }
 .more-fields {
   border-top: 1px solid var(--line);
@@ -187,7 +200,7 @@ dialog > .link + .stack {
 dialog > .row ~ .no-results {
   display: none;
 }
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 761px) and (max-width: 1220px) {
   kbd {
     display: none;
   }
@@ -195,7 +208,20 @@ dialog > .row ~ .no-results {
     padding-inline: 10px;
   }
 }
-@media (min-width: 761px) and (max-height: 740px) {
+@media (pointer: coarse) {
+  .tabs button,
+  .top .link,
+  .card header .link,
+  .more-fields summary,
+  .learning .secondary,
+  .sign-in .link {
+    min-height: 44px;
+  }
+  .more-fields summary {
+    padding-block: 10px;
+  }
+}
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 800px) {
   aside {
     padding-block: 16px;
   }
@@ -209,7 +235,29 @@ dialog > .row ~ .no-results {
     margin-bottom: 10px;
   }
 }
-@media (max-width: 760px) {
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 680px) {
+  aside {
+    padding-block: 10px;
+  }
+  aside .brand img {
+    height: 40px;
+    width: 40px;
+  }
+  nav {
+    margin-block: 12px;
+    gap: 3px;
+  }
+  aside button {
+    min-height: 44px;
+    padding-block: 5px;
+    font-size: 15px;
+  }
+  .tools {
+    padding-top: 6px;
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 760px), (max-height: 540px) {
   aside {
     gap: 4px;
   }
@@ -225,11 +273,42 @@ dialog > .row ~ .no-results {
     display: none;
   }
   .tools button {
-    padding: 9px;
+    padding: 10px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
   .logout {
     padding-inline: 5px;
+    justify-content: center;
   }
+}
+@media (max-height: 540px) and (min-width: 540px) {
+  .shell aside {
+    padding-block: 5px;
+  }
+  .shell .brand img {
+    width: 38px;
+    height: 38px;
+  }
+  .shell nav button {
+    min-height: 44px;
+    font-size: 12px;
+    gap: 4px;
+    padding-block: 2px;
+    flex-direction: row;
+  }
+  .shell nav .nav-full {
+    display: none;
+  }
+  .shell nav button svg {
+    width: 18px;
+  }
+  .shell .workspace {
+    padding-top: 4px;
+  }
+}
+@media (max-width: 760px) {
   .hero .hero-controls {
     gap: 10px;
     margin-top: 10px;
@@ -246,12 +325,22 @@ dialog > .row ~ .no-results {
   .tabs {
     width: 100%;
   }
+}
+@media (max-width: 500px) {
   .topic-edit {
-    grid-template-columns: 1fr 1fr 32px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding-block-start: 10px;
+    border-top: 1px solid var(--line);
   }
-  .topic-edit select {
-    font-size: 14px;
-    padding: 6px;
+  .topic-edit input {
+    grid-column: 1 / -1;
+  }
+  .learn-head {
+    flex-wrap: wrap;
+  }
+  .learn-head .secondary {
+    min-height: 44px;
+    margin-inline-start: auto;
   }
 }
 @media (max-width: 380px) {

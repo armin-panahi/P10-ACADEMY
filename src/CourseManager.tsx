@@ -161,6 +161,7 @@ function CourseEditor({
   const controller = useRef<AbortController | null>(null)
   const pending = useRef(new Set<string>())
   const fileInput = useRef<HTMLInputElement>(null)
+  const footer = useRef<HTMLDivElement>(null)
   const uploading = percent !== undefined
   const busy = saving || uploading
   const dirty = draft !== initial || uploading
@@ -191,6 +192,10 @@ function CourseEditor({
     input?.focus({ preventScroll: true })
     input?.scrollIntoView({ block: 'nearest' })
   }, [expanded])
+
+  useEffect(() => {
+    if (confirm) footer.current?.scrollIntoView({ block: 'nearest' })
+  }, [confirm])
 
   function update(patch: Partial<Course>) {
     setError('')
@@ -498,7 +503,7 @@ function CourseEditor({
         <p className="warning">با ذخیرهٔ دوره، پیشرفت درس‌هایی که ویدئویشان عوض شده از نو شروع می‌شود.</p>
       )}
       {disabled && <p className="warning">برای ذخیره، اتصال و همگام‌سازی پنل را بررسی کنید.</p>}
-      <div className="cm-footer">
+      <div className="cm-footer" ref={footer}>
         {confirm ? (
           <>
             <p>

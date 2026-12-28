@@ -144,7 +144,10 @@ export function PeriodActions({
                   <div className="cancel-list">
                     {rows.map((l) => (
                       <div key={l.id}>
-                        {names.get(l.studentId)} · {shortDate(l.date)}، {fa(l.time)}
+                        <bdi>{names.get(l.studentId)}</bdi>
+                        <span>
+                          {shortDate(l.date)}، {fa(l.time)}
+                        </span>
                       </div>
                     ))}
                   </div>

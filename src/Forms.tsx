@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Trash2 } from 'lucide-react'
+import { ChevronDown, Trash2 } from 'lucide-react'
 import type { Data, Lesson, Payment, Student } from './model'
 import { account, newLesson, replace, schedule, statusLabel } from './domain'
 import { addDays, amount, fa, fullDate, latin, money, nowTime, today } from './dates'
@@ -97,7 +97,7 @@ export function LessonForm({
         ))}
       </div>
       <DateField label="تاریخ جلسه" value={l.date} onChange={(date) => update({ date })} />
-      <div className="pair">
+      <div className="pair lesson-time">
         <label>
           ساعت شروع
           <input
@@ -241,6 +241,10 @@ export function PaymentForm({
   const a = account({ ...data, payments: existing }, s.id)
   const [value, setValue] = useState((p?.amount || a.debt || s.fee || '').toLocaleString('fa-IR'))
   const options = new Map<string, Lesson>()
+  const allocation = (l?: Lesson) =>
+    l
+      ? fullDate(l.date) + ' · ' + fa(l.time) + ' · ' + statusLabel[l.status]
+      : 'تسویه قدیمی‌ترین بدهی‌ها و اعتبار برای آینده'
   for (const l of [...a.held, ...schedule(data, today(), addDays(today(), 55)), ...a.lessons]) {
     if (
       l.studentId === s.id &&
@@ -282,22 +286,28 @@ export function PaymentForm({
       </strong>
       <label>
         بابت
-        <select
-          value={target}
-          onChange={(e) => {
-            const v = e.target.value
-            setTarget(v)
-            const l = options.get(v)
-            if (!p) setValue((l ? a.due(l) : a.debt || s.fee).toLocaleString('fa-IR'))
-          }}
-        >
-          <option value="">تسویه قدیمی‌ترین بدهی‌ها و اعتبار برای آینده</option>
-          {[...options.values()].map((l) => (
-            <option key={l.id} value={l.id}>
-              {fullDate(l.date)} · {fa(l.time)} · {statusLabel[l.status]}
-            </option>
-          ))}
-        </select>
+        <span className="payment-target">
+          <select
+            value={target}
+            onChange={(e) => {
+              const v = e.target.value
+              setTarget(v)
+              const l = options.get(v)
+              if (!p) setValue((l ? a.due(l) : a.debt || s.fee).toLocaleString('fa-IR'))
+            }}
+          >
+            <option value="">{allocation()}</option>
+            {[...options.values()].map((l) => (
+              <option key={l.id} value={l.id}>
+                {allocation(l)}
+              </option>
+            ))}
+          </select>
+          <span aria-hidden="true">
+            {allocation(options.get(target))}
+            <ChevronDown />
+          </span>
+        </span>
       </label>
       <Toman label="مبلغ پرداختی" value={value} set={setValue} />
       <DateField label="تاریخ دریافت" value={date} onChange={setDate} />

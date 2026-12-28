@@ -1,0 +1,122 @@
+/* Keep the close button in reach and leave room for a focused field beneath it.
+   The course editor already scrolls its own content between fixed controls. */
+@media screen {
+  dialog[open] {
+    --dialog-gutter: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    max-width: calc(100vw - 2 * var(--dialog-gutter));
+  }
+  dialog[open]:not(:has(> .cm-editor)) {
+    --dialog-header: 64px;
+    padding-block-start: 0;
+    scroll-padding-block: calc(var(--dialog-header) + 10px) 16px;
+    overflow-wrap: anywhere;
+  }
+  dialog[open]:not(:has(> .cm-editor)) > header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    min-height: var(--dialog-header);
+    margin-bottom: 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  dialog[open] > p[role='alert'] {
+    top: var(--dialog-header, 0);
+  }
+  dialog[open] > header .icon,
+  dialog .date-label .icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+  dialog .check input,
+  dialog .class-kind input[type='checkbox'] {
+    flex-shrink: 0;
+  }
+  dialog .class-kind label,
+  dialog label.class-kind,
+  dialog .segments button,
+  dialog .options label.option select {
+    min-height: 44px;
+  }
+  dialog .options label.option select {
+    font-size: 16px;
+    max-width: 52%;
+  }
+  dialog .student-form summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  dialog .student-form .more-fields[open] > summary {
+    margin-bottom: 6px;
+  }
+  dialog .payment-target > span {
+    display: none;
+  }
+}
+@media screen and (max-width: 480px) {
+  dialog[open] {
+    padding-inline: clamp(14px, 4vw, 18px);
+  }
+  dialog[open]:not(:has(> .cm-editor)) {
+    --dialog-header: 56px;
+  }
+  dialog .class-kind:has(input[type='url']) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  dialog .lesson-time {
+    grid-template-columns: minmax(144px, 1fr) minmax(0, 1fr);
+  }
+  dialog .date-field > div {
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  dialog .mini-month button {
+    min-height: 40px;
+  }
+  dialog .segments button {
+    flex: 1 0 auto;
+  }
+  /* The selected allocation can span two lines. Keep the native picker
+     for focus, keyboard controls, screen readers and the system menu. */
+  dialog .payment-target {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog .payment-target select,
+  dialog .payment-target > span {
+    grid-area: 1 / 1;
+  }
+  dialog .payment-target select {
+    appearance: none;
+    height: 100%;
+  }
+  dialog .payment-target > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    position: relative;
+    pointer-events: none;
+    padding: 6px 8px;
+    margin: 2px;
+    border-radius: 8px;
+    color: var(--ink);
+    background: var(--surface);
+    font-weight: 450;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  dialog .payment-target svg {
+    width: 17px;
+  }
+}
+@media screen and (max-height: 450px) {
+  dialog[open]:not(:has(> .cm-editor)) {
+    --dialog-header: 50px;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding-bottom: 14px;
+  }
+}

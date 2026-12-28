@@ -47,7 +47,7 @@
 
 .student-form .sf-slot {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr 40px;
+  grid-template-columns: 1.3fr 1fr 1fr 44px;
   align-items: end;
   gap: 10px;
 }
@@ -55,8 +55,8 @@
 .student-form .sf-remove {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   background: transparent;
   color: #a63b45;
   border: 0;
@@ -87,7 +87,7 @@
   }
 
   .student-form .sf-slot {
-    grid-template-columns: 1fr 1fr 40px;
+    grid-template-columns: 1fr 1fr 44px;
     padding-top: 10px;
     border-top: 1px solid #efeff3;
   }
@@ -99,5 +99,10 @@
   .student-form .sf-remove {
     grid-column: 3;
     grid-row: 1;
+  }
+}
+@media (max-width: 380px) {
+  .student-form .more-fields .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

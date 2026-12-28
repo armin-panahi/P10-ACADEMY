@@ -78,7 +78,7 @@
     padding-left: env(safe-area-inset-left);
   }
 }
-@media screen and (min-width: 761px) {
+@media screen and (min-width: 761px) and (min-height: 541px) {
   .shell {
     padding-right: calc(var(--nav) + env(safe-area-inset-right));
   }
@@ -88,16 +88,19 @@
     bottom: env(safe-area-inset-bottom);
   }
 }
-@media screen and (max-width: 760px) {
+@media screen and (max-width: 760px), screen and (max-height: 540px) {
   .shell {
     padding-right: env(safe-area-inset-right);
   }
   .shell nav {
-    padding-inline: max(3px, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-left: max(3px, env(safe-area-inset-left));
+    padding-right: max(3px, env(safe-area-inset-right));
   }
   .shell .toast {
     bottom: calc(92px + env(safe-area-inset-bottom));
   }
+}
+@media screen and (max-width: 760px) {
   .pwa-note {
     gap: 8px;
     font-size: 13px;
@@ -115,10 +118,48 @@
 }
 @media screen and (max-width: 380px) {
   .center {
-    padding-inline: 12px;
+    padding-left: calc(12px + env(safe-area-inset-left));
+    padding-right: calc(12px + env(safe-area-inset-right));
   }
   .pwa-note svg {
     width: 17px;
+  }
+}
+@media screen and (max-height: 540px) {
+  .center {
+    padding-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
+  }
+  .center .login {
+    width: min(460px, 100%);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .center .art {
+    display: none;
+  }
+  .login .sign-in {
+    padding: 14px 22px;
+  }
+  .login .sign-in,
+  .login .stack {
+    gap: 8px;
+  }
+  .login .brand img {
+    height: 36px;
+    width: 36px;
+  }
+  .login .brand {
+    font-size: 22px;
+  }
+  .login h1 {
+    font-size: 20px;
+    margin: 0;
+  }
+  .login .primary {
+    min-height: 44px;
+    margin-top: 0;
+  }
+  .login .student-entry {
+    padding-top: 6px;
   }
 }
 @media (display-mode: standalone) {

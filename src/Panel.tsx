@@ -244,7 +244,7 @@ export default function Panel({
   function debtRow(s: Student) {
     const a = ledger(s)
     return (
-      <button key={s.id} className="row" onClick={() => visit(s)}>
+      <button key={s.id} className="row balance-row" onClick={() => visit(s)}>
         <Person
           s={s}
           sub={
@@ -276,7 +276,7 @@ export default function Panel({
     const s = next && people.get(next.studentId)
     return (
       <>
-        <section className="hero">
+        <section className={next && s ? 'hero hero-session' : 'hero'}>
           <div>
             <strong>
               <Clock3 />
@@ -287,8 +287,9 @@ export default function Panel({
               <>
                 <p>
                   <bdi>{s.subject}</bdi>
-                  <i />
-                  {relative(next.date)}، ساعت {range(next)}
+                  <span>
+                    {relative(next.date)}، ساعت <bdi>{range(next)}</bdi>
+                  </span>
                 </p>
                 <div className="hero-controls">
                   <button onClick={() => lesson(next)}>ثبت جلسه</button>
@@ -438,7 +439,7 @@ export default function Panel({
         {tab === 2 &&
           (cards.length ? (
             cards.map((s) => (
-              <button className="row" key={s.id} onClick={() => visit(s)}>
+              <button className="row balance-row" key={s.id} onClick={() => visit(s)}>
                 <Person s={s} />
                 <b className="success">{money(ledger(s).credit + ledger(s).prepaid)}</b>
               </button>
@@ -464,7 +465,7 @@ export default function Panel({
     return (
       <>
         <section className="card profile">
-          <div className="actions">
+          <div className={s.archived ? 'actions archived-actions' : 'actions'}>
             {s.archived ? (
               <>
                 <button className="secondary" onClick={() => open({ kind: 'restore', s })}>
@@ -779,7 +780,14 @@ export default function Panel({
             <span>تنظیمات</span>
           </button>
         </div>
-        <button className="logout" disabled={busy} onClick={logout}>
+        <button
+          className="logout"
+          disabled={busy}
+          onClick={logout}
+          aria-label={
+            device.copy && (device.disconnected || device.copy.pending) ? 'قفل برنامه' : 'خروج از حساب'
+          }
+        >
           <LogOut />
           {device.copy && (device.disconnected || device.copy.pending) ? 'قفل برنامه' : 'خروج از حساب'}
         </button>

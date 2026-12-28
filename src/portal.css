@@ -20,13 +20,17 @@
   color: var(--ink);
   --sp-gap: clamp(14px, 1.75vw, 24px);
   --sp-green: #087a72;
+  --sp-bottom: 0px;
+  --sp-clearance: calc(var(--sp-bottom) + env(safe-area-inset-bottom));
   background: linear-gradient(#fcf7ef, #fcfbf9 74%);
 }
 .sp-wrap {
-  width: min(1180px, 92%);
+  --gutter: max(4%, env(safe-area-inset-left), env(safe-area-inset-right));
+  width: min(1180px, calc(100% - 2 * var(--gutter)));
   margin: auto;
 }
 .sp-header {
+  padding-top: env(safe-area-inset-top);
   background: var(--surface);
   box-shadow: 0 4px 18px #1723410b;
   border-bottom: 1px solid var(--line);
@@ -60,6 +64,15 @@
 .sp-header .sp-wrap {
   min-height: 72px;
 }
+.sp-header button,
+.sp-shell .link,
+.sp-shell .icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sp-shell :is(button, a, summary) {
+  scroll-margin-block-end: calc(var(--sp-clearance) + 10px);
+}
 .sp-logo {
   font:
     900 21px Arial,
@@ -67,6 +80,7 @@
   letter-spacing: -0.6px;
 }
 .sp-logo b {
+  white-space: nowrap;
   background: #19264e;
   color: white;
   border-radius: 8px;
@@ -106,7 +120,10 @@
   font-size: 15px;
   font-weight: 700;
 }
-.sp-theme {
+.sp-switch {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   direction: ltr;
   width: 58px;
   height: 30px;
@@ -127,7 +144,7 @@
   height: 21px;
 }
 .sp-main {
-  padding: 28px 0 52px;
+  padding: 28px 0 calc(52px + var(--sp-clearance));
 }
 .sp-heading {
   margin-bottom: 20px;
@@ -368,6 +385,14 @@
 .sp-banner h3 {
   overflow-wrap: anywhere;
 }
+.sp-banner h3.sp-long {
+  font-size: clamp(22px, 3.2vw, 40px);
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+.sp-lesson .sp-text small {
+  white-space: normal;
+}
 .sp-grid > .sp-card .sp-row:has(.sp-date) {
   padding-block: 15px;
 }
@@ -402,6 +427,7 @@
 }
 .sp-filters button {
   padding: 7px 20px;
+  min-height: 44px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 700;
@@ -495,7 +521,7 @@
   background: #ffdc88;
   color: #132140;
 }
-[data-theme='dark'] .sp-theme {
+[data-theme='dark'] .sp-switch {
   flex-direction: row;
   background: #405476;
 }
@@ -541,7 +567,26 @@
     padding: 5px 8px;
   }
 }
+@media (min-width: 761px) and (max-width: 820px) {
+  .sp-header .sp-wrap {
+    gap: 8px;
+  }
+  .sp-logo {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .sp-nav {
+    gap: 2px;
+  }
+  .sp-nav button {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+}
 @media (max-width: 760px) {
+  .sp-shell {
+    --sp-bottom: 67px;
+  }
   .sp-gate .art img {
     max-height: 155px;
     object-fit: contain;
@@ -556,7 +601,7 @@
     font-size: 16px;
     gap: 5px;
   }
-  .sp-theme {
+  .sp-switch {
     width: 49px;
     height: 26px;
   }
@@ -579,7 +624,7 @@
     z-index: 5;
     inset: auto 0 0;
     background: var(--surface);
-    padding: 0 2% env(safe-area-inset-bottom);
+    padding: 0 max(2%, env(safe-area-inset-left), env(safe-area-inset-right)) env(safe-area-inset-bottom);
     gap: 0;
     border-top: 1px solid var(--line);
     box-shadow: 0 -4px 16px #17234108;
@@ -589,7 +634,7 @@
     flex-direction: column;
     gap: 3px;
     font-size: 12px;
-    min-height: 67px;
+    min-height: var(--sp-bottom);
     min-width: 0;
     padding: 5px 0;
     color: var(--muted);
@@ -606,7 +651,7 @@
     height: 3px;
   }
   .sp-main {
-    padding: 16px 0 calc(90px + env(safe-area-inset-bottom));
+    padding: 16px 0 calc(24px + var(--sp-clearance));
   }
   .sp-heading {
     margin-bottom: 13px;
@@ -618,9 +663,6 @@
   .sp-heading div {
     font-size: 12px;
     gap: 0;
-  }
-  .sp-heading .icon {
-    width: 32px;
   }
   .sp-heading .icon svg {
     width: 15px;
@@ -665,7 +707,7 @@
   .sp-banner .sp-cta {
     margin-top: 13px;
     min-width: 0;
-    min-height: 40px;
+    min-height: 44px;
     font-size: 14px;
     padding: 8px 16px;
     gap: 9px;
@@ -749,8 +791,30 @@
   .sp-banner h3 {
     font-size: 26px;
   }
-  .sp-gate .password input {
-    font-size: 14px;
+  .sp-topic {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    gap: 6px 10px;
+  }
+  .sp-topic .sp-number {
+    grid-row: span 2;
+    align-self: start;
+  }
+  .sp-topic .sp-text {
+    width: 100%;
+  }
+}
+@media (min-width: 500px) and (max-width: 760px) and (max-height: 500px) {
+  .sp-shell {
+    --sp-bottom: 46px;
+  }
+  .sp-nav button {
+    flex-direction: row;
+    gap: 5px;
+  }
+  .sp-nav button svg {
+    width: 17px;
   }
 }
 @media (max-width: 355px) {

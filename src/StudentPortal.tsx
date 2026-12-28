@@ -88,8 +88,10 @@ function Theme() {
         localStorage.setItem('p10-theme', next)
       }}
     >
-      {dark ? <Moon /> : <Sun />}
-      <i />
+      <span className="sp-switch" aria-hidden>
+        {dark ? <Moon /> : <Sun />}
+        <i />
+      </span>
     </button>
   )
 }
@@ -322,7 +324,7 @@ function Dashboard({
     const d = new Date(l.date)
     const title = l.topic || student.subject
     return (
-      <button className="sp-row" key={l.id} onClick={() => setSelection(l.id)}>
+      <button className="sp-row sp-lesson" key={l.id} onClick={() => setSelection(l.id)}>
         <span className="sp-date">
           <b>{dayNumber.format(d)}</b>
           {monthName.format(d)}
@@ -392,7 +394,9 @@ function Dashboard({
               <PlaySquare />
               {ongoing ? 'کلاس در حال برگزاری' : next ? 'کلاس بعدی' : 'دورهٔ من'}
             </h2>
-            <h3 dir="auto">{student.subject}</h3>
+            <h3 dir="auto" className={student.subject.length > 30 ? 'sp-long' : undefined}>
+              {student.subject}
+            </h3>
             {next ? (
               <>
                 <div className="sp-time">
@@ -458,9 +462,11 @@ function Dashboard({
             {progress()}
           </div>
           {topics.map((topic, i) => (
-            <div className="sp-row" key={topic.id}>
+            <div className="sp-row sp-topic" key={topic.id}>
               <span className="sp-number">{fa(i + 1)}</span>
-              <span className="sp-text">{topic.title}</span>
+              <span className="sp-text">
+                <bdi>{topic.title}</bdi>
+              </span>
               {topic.state === 'done' ? (
                 <span className="sp-tag sp-done">
                   <CheckCircle2 />

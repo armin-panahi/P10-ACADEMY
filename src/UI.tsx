@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X, ChevronLeft } from 'lucide-react'
 import type { Student } from './model'
+import './dialog-responsive.css'
 
 export function Brand() {
   return (
@@ -76,6 +77,9 @@ export function Modal({
     dialog.querySelector<HTMLInputElement>('[data-search]')?.focus()
     return () => dialog.close()
   }, [])
+  useEffect(() => {
+    ref.current?.scrollTo(0, 0)
+  }, [title])
   return (
     <dialog
       ref={ref}
