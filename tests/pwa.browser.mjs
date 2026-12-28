@@ -180,7 +180,7 @@ test(
   },
 )
 
-async function preview(t, port, seed) {
+async function preview(t, port, seed, fixedTime) {
   const base = 'http://127.0.0.1:' + port
   const data = join(tmpdir(), 'p10-browser-' + randomUUID() + '.json')
   if (seed) writeFileSync(data, JSON.stringify(seed), { flag: 'wx' })
@@ -223,6 +223,7 @@ async function preview(t, port, seed) {
   ctx.on('weberror', (e) => errors.push(e.error().message))
   t.after(() => assert.deepEqual(errors, []))
   const serverData = () => JSON.parse(readFileSync(data)).data
+  if (fixedTime) await p.clock.setFixedTime(new Date(fixedTime))
   await p.goto(base + '/?view=students')
   await p.locator('#password').waitFor()
   await p.waitForFunction(() => navigator.serviceWorker.controller !== null)
@@ -231,6 +232,119 @@ async function preview(t, port, seed) {
   assert.equal(await p.locator('h1').innerText(), 'دانش‌آموزان')
   return { base, browser, ctx, p, serverData }
 }
+
+// Monday, 7 Dey, after the 19:00–20:00 class in Tehran.
+const lessonTime = '2026-12-28T17:01:00Z'
+const weeklyStudent = {
+  id: 'a',
+  name: 'دانش‌آموز نمونه',
+  age: null,
+  grade: '',
+  phone: '',
+  subject: 'Python',
+  archived: false,
+  start: '2026-12-21',
+  fee: 700000,
+  slots: [1, 4].map((day) => ({ day, time: '19:00', minutes: 60 })),
+}
+const weeklyId = 'a/2026-12-28/19:00'
+const weeklySeed = (lessons = [], payments = []) => ({
+  revision: randomUUID(),
+  data: { students: [weeklyStudent], lessons, payments },
+})
+const mondayRows = (p) => p.locator('.workspace .row').filter({ hasText: 'دوشنبه ۷ دی ۱۴۰۵' })
+async function verifyPaidClass(p, data) {
+  assert.equal(data.lessons.length, 1)
+  assert.equal(data.lessons[0].id, weeklyId)
+  assert.equal(data.lessons[0].status, 'held')
+  assert.equal(data.payments.length, 1)
+  assert.equal(data.payments[0].lessonId, weeklyId)
+  assert.equal(data.payments[0].amount, 700000)
+  await mondayRows(p).getByText('تسویه شده').waitFor()
+  assert.equal(await mondayRows(p).count(), 1)
+  assert.deepEqual(await p.locator('.profile .stats b').allTextContents(), [
+    '۱',
+    '۷۰۰٬۰۰۰ تومان',
+    '۰ تومان',
+    '۰ تومان',
+  ])
+}
+
+for (const manual of [true, false]) {
+  test(
+    `a weekly slot has one charge and one payment via ${manual ? 'new lesson' : 'the scheduled row'}`,
+    { timeout: 60000 },
+    async (t) => {
+      const { p, serverData } = await preview(t, manual ? '4298' : '4299', weeklySeed(), lessonTime)
+      await p.getByText(weeklyStudent.name, { exact: true }).click()
+      if (manual) await click(p, 'جلسه جدید')
+      else await mondayRows(p).click()
+      const dialog = p.locator('dialog')
+      await click(dialog, 'برگزار شد')
+      if (manual) {
+        await saveDialog(p, 'ذخیره جلسه')
+        assert.equal(await mondayRows(p).count(), 1)
+        assert.equal(serverData().lessons[0].id, weeklyId)
+        await click(p, 'جلسه جدید')
+        await click(dialog, 'ویرایش جلسه موجود')
+      }
+      await dialog.getByRole('checkbox', { name: /ثبت پرداخت/ }).check()
+      await saveDialog(p, 'ذخیره جلسه')
+      await verifyPaidClass(p, serverData())
+    },
+  )
+}
+
+test(
+  'repairing a duplicate weekly slot requires confirmation and keeps the receipt and topic after reload',
+  { timeout: 60000 },
+  async (t) => {
+    const weekly = {
+      id: weeklyId,
+      studentId: 'a',
+      date: '2026-12-28',
+      time: '19:00',
+      minutes: 60,
+      fee: 700000,
+      status: 'held',
+      topic: 'توابع',
+      homework: '',
+    }
+    const manual = { ...weekly, id: randomUUID(), topic: '' }
+    const payment = {
+      id: randomUUID(),
+      lessonId: manual.id,
+      studentId: 'a',
+      amount: 700000,
+      date: weekly.date,
+      note: 'رسید نمونه',
+    }
+    const seed = weeklySeed([weekly, manual], [payment])
+    const { p, serverData } = await preview(t, '4300', seed, lessonTime)
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await p.setViewportSize({ width: 390, height: 844 })
+    await click(p, 'ثبت پرداخت')
+    const dialog = p.locator('dialog')
+    assert.equal(await dialog.getByLabel(/مبلغ پرداختی/).inputValue(), '')
+    await click(dialog, 'بستن')
+    await click(p, 'بررسی جلسه تکراری')
+    await dialog.getByText('بدهی از ۷۰۰٬۰۰۰ تومان به ۰ تومان').waitFor()
+    await verifyLayout(p)
+    await click(dialog, 'انصراف')
+    assert.deepEqual(serverData(), seed.data)
+    await click(p, 'بررسی جلسه تکراری')
+    await saveDialog(p, 'تأیید ادغام')
+    const saved = serverData()
+    await verifyPaidClass(p, saved)
+    assert.equal(saved.lessons[0].topic, weekly.topic)
+    assert.deepEqual(saved.payments, [{ ...payment, lessonId: weeklyId }])
+    assert.equal(await button(p.locator('.toast'), 'بازگردانی').count(), 0)
+    await p.reload()
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await verifyPaidClass(p, serverData())
+    assert.equal(await button(p, 'بررسی جلسه تکراری').count(), 0)
+  },
+)
 
 test(
   'two open student forms preserve both creates and undo removes only the second',

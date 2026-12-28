@@ -136,6 +136,68 @@ test('rejects invalid snapshots atomically', async () => {
   assert.deepEqual((await request(undefined, cookie)).body, body)
 })
 
+test('a second active lesson at the same start cannot add a class or payment', async (t) => {
+  const file = process.env.P10_DATA_FILE
+  process.env.P10_DATA_FILE = join(directory, 'lesson-guard.json')
+  t.after(() => {
+    process.env.P10_DATA_FILE = file
+  })
+  const { cookie, body } = await request(login)
+  const save = (revision, data) => request({ action: 'save', revision, data }, cookie)
+  const [held] = data.lessons
+  const original = { ...data, payments: [{ ...data.payments[0], lessonId: held.id }] }
+  const saved = await save(body.revision, original)
+  assert.equal(saved.status, 200)
+  const duplicate = { ...held, id: 's1/2026-01-06/13:00', minutes: 60 }
+  for (const status of ['planned', 'held']) {
+    const result = await save(saved.body.revision, {
+      ...original,
+      lessons: [{ ...duplicate, status }, held],
+      payments: [...original.payments, { ...original.payments[0], id: 'p2', lessonId: duplicate.id }],
+    })
+    assert.equal(result.status, 422)
+    assert.equal(result.body.error, 'duplicate_lesson')
+    assert.deepEqual((await request(undefined, cookie)).body, saved.body)
+  }
+  const allowed = await save(saved.body.revision, {
+    ...original,
+    students: [...original.students, { ...original.students[0], id: 's2' }],
+    lessons: [
+      held,
+      { ...duplicate, status: 'cancelled' },
+      { ...held, id: 'absent', status: 'absent' },
+      { ...held, id: 'later', time: '15:00' },
+      { ...held, id: 'other', studentId: 's2' },
+    ],
+  })
+  assert.equal(allowed.status, 200)
+})
+
+test('historical double bookings remain readable, editable and repairable', async (t) => {
+  const file = process.env.P10_DATA_FILE
+  process.env.P10_DATA_FILE = join(directory, 'historical.json')
+  t.after(() => {
+    process.env.P10_DATA_FILE = file
+  })
+  const [held] = data.lessons
+  const planned = { ...held, id: 'old', status: 'planned' }
+  const legacy = { ...data, lessons: [held, planned, { ...held, id: 'duplicate' }] }
+  const initial = await saveData(legacy, 'new')
+  const { cookie, body } = await request(login)
+  assert.deepEqual(body.data, legacy)
+  const save = (revision, lessons) =>
+    request({ action: 'save', revision, data: { ...legacy, lessons } }, cookie)
+  const edited = await save(initial.revision, [{ ...held, topic: 'HTML' }, ...legacy.lessons.slice(1)])
+  assert.equal(edited.status, 200)
+  const charge = await save(edited.body.revision, [
+    held,
+    { ...planned, status: 'held' },
+    legacy.lessons[2],
+  ])
+  assert.equal(charge.status, 422)
+  assert.equal((await save(edited.body.revision, [held])).status, 200)
+})
+
 test('secret rotation invalidates existing sessions and missing configuration fails closed', async () => {
   const { cookie } = await request(login)
   delete process.env.ADMIN_SECRET

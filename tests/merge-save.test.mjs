@@ -84,6 +84,20 @@ test('new time collisions require review and unrelated time slots are preserved'
   assert.deepEqual(mergeSave(base, draft, after).lessons, [...after.lessons, held])
 })
 
+test('an unrelated rebase cannot append a duplicate lesson even when the time was already busy', () => {
+  const planned = { ...held, id: 'scheduled', status: 'planned' }
+  const initial = { ...base, lessons: [planned] }
+  const fresh = { ...latest, lessons: [planned] }
+  const duplicate = { ...paid, lessons: [planned, held] }
+  assert.equal(mergeSave(initial, duplicate, fresh), 'conflict')
+  const correct = {
+    ...paid,
+    lessons: [{ ...held, id: planned.id }],
+    payments: [{ ...payment, lessonId: planned.id }],
+  }
+  assert.deepEqual(mergeSave(initial, correct, fresh), { ...correct, students: latest.students })
+})
+
 test('linked payments preserve new homework, but never silently pay a cancelled session', () => {
   const original = { ...base, lessons: [held] }
   const homework = { ...original, lessons: [{ ...held, homework: 'Practice' }] }

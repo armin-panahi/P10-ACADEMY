@@ -1,4 +1,5 @@
 import { conflicts } from './calendar-helpers.ts'
+import { hasNewLessonCollision } from '../server/validate.mjs'
 import { order, schedule } from './domain.ts'
 import type { Data, Lesson, Student } from './model.ts'
 
@@ -96,9 +97,11 @@ export function mergeSave(base: Data, draft: Data, latest: Data): Data | 'applie
     const seen = new Map(overlaps(base).map((l) => [l.id, timeSlot(l)]))
     if (overlaps(latest).some((l) => !same(seen.get(l.id), timeSlot(l)))) return 'conflict'
   }
+  const lessons = put(latest.lessons, lesson)
+  if (hasNewLessonCollision(latest.lessons, lessons)) return 'conflict'
   return {
     ...latest,
-    lessons: put(latest.lessons, lesson),
+    lessons,
     payments: put(latest.payments, payment),
   }
 }

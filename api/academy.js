@@ -1,7 +1,7 @@
 import { authorize, beginAttempt, sessionCookie, sessionVersion } from '../server/auth.mjs'
 import { readData, saveData, publicRevision } from '../server/storage.mjs'
 import { courseRequest, studentCatalogKey } from '../server/courses.mjs'
-import { sameRevision, validData } from '../server/validate.mjs'
+import { hasNewLessonCollision, sameRevision, validData } from '../server/validate.mjs'
 import {
   findGrant,
   newGrant,
@@ -132,6 +132,8 @@ export default async function handler(req, res) {
         return send(400, 'invalid_data')
       if (!sameRevision(body.revision, publicRevision(state))) return send(409, 'conflict')
     }
+    if (action === 'save' && hasNewLessonCollision(state.data.lessons, body.data.lessons))
+      return send(422, 'duplicate_lesson')
     if (action === 'studentAccess') {
       const { studentId, operation } = body
       if (!state.data.students.some((s) => s.id === studentId && !s.archived))

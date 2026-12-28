@@ -5,6 +5,31 @@ export function sameRevision(submitted, current) {
   return submitted === current || (current.startsWith('"') && submitted === 'W/' + current)
 }
 
+// Keep historical duplicates readable and repairable. Only a save that introduces
+// a new collision or a second charge for the same start time must be rejected.
+export function hasNewLessonCollision(before, after) {
+  if (before === after) return false
+  const active = (l) => l.status === 'planned' || l.status === 'held'
+  const start = (l) => [l.studentId, l.date, l.time].join('/')
+  const original = new Map(before.filter(active).map((l) => [l.id, l]))
+  const seen = new Map()
+  for (const row of after) {
+    if (!active(row)) continue
+    const key = start(row)
+    const first = seen.get(key)
+    if (first) {
+      const bothHeld = first.status === 'held' && row.status === 'held'
+      for (const id of [first.id, row.id]) {
+        const old = original.get(id)
+        if (!old || start(old) !== key || (bothHeld && old.status !== 'held')) return true
+      }
+    }
+    // Compare against a held row first, even if a planned row is in between.
+    if (!first || row.status === 'held') seen.set(key, row)
+  }
+  return false
+}
+
 const text = (value, limit = 256) => typeof value === 'string' && value.length <= limit
 const id = (value) => text(value) && value.trim().length > 0
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max

@@ -35,7 +35,9 @@ import {
   until,
   latin,
 } from './dates'
-import { account, order, removeStudent, replace, schedule, statusLabel } from './domain'
+import { account, order, removeStudent, replace, schedule, slotId, statusLabel } from './domain'
+import { hasNewLessonCollision } from '../server/validate.mjs'
+import { duplicateLessons, previewLessonMerge } from './lesson-duplicates'
 import { Calendar } from './Calendar'
 import { jalaliDate } from './calendar-helpers'
 import { Reports, Statement } from './Reports'
@@ -72,6 +74,7 @@ type Dialog =
   | { kind: 'student'; s?: Student }
   | { kind: 'payment'; s?: Student; p?: Payment }
   | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string }
+  | { kind: 'duplicate'; s: Student; slot: string }
   | { kind: 'archive' | 'remove' | 'restore'; s: Student }
 
 type Props = SecurityProps & {
@@ -191,7 +194,7 @@ export default function Panel({
     }
     if (!(await save(nextData, { onRebase }))) return false
     close()
-    setUndo(before)
+    setUndo(before && !hasNewLessonCollision(nextData.lessons, before.lessons) ? before : undefined)
     notify(msg)
     return true
   }
@@ -452,6 +455,7 @@ export default function Panel({
   }
   function details(s: Student) {
     const a = ledger(s)
+    const duplicates = !s.archived && tab === 0 ? duplicateLessons(a.lessons) : []
     const birth = s.birthday && jalaliDate(s.birthday)
     const current = jalaliDate(date)
     const age = birth
@@ -529,6 +533,24 @@ export default function Panel({
         </section>
         <section className="card">
           {tabs(['جلسات', 'پرداخت‌ها', 'آموزش', 'مشخصات'])}
+          {duplicates.map(
+            ([first, ...others]) =>
+              first && (
+                <div className="warning duplicate-lesson" key={first.id}>
+                  <span>
+                    برای {fullDate(first.date)} ساعت {fa(first.time)}، {fa(others.length + 1)} جلسه ثبت
+                    شده است.
+                  </span>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => open({ kind: 'duplicate', s, slot: slotId(first) })}
+                  >
+                    بررسی جلسه تکراری
+                  </button>
+                </div>
+              ),
+          )}
           {tab === 2 && (
             <LearningPanel
               s={s}
@@ -698,10 +720,89 @@ export default function Panel({
         ),
       )
     const props = { data, student: s, busy, save: commit }
+    if (m.kind === 'duplicate') {
+      const { rows, merged, updated, error: reason } = previewLessonMerge(data, m.slot)
+      const before = ledger(s)
+      const after = updated && account(updated, s.id)
+      return wrap(
+        'بررسی جلسه تکراری',
+        <div className="stack">
+          {rows[0] && (
+            <strong>
+              {s.name} · {fullDate(rows[0].date)}
+            </strong>
+          )}
+          {rows.map((row) => (
+            <button
+              type="button"
+              className="row"
+              key={row.id}
+              disabled={busy}
+              onClick={() => lesson(row)}
+            >
+              <span>
+                <b>
+                  {range(row)} · {statusLabel[row.status]}
+                </b>
+                <small>
+                  شهریه {money(row.fee)} · پرداختی {money(before.paid.get(row.id) ?? 0)}
+                </small>
+                {row.topic && <small>مبحث · {row.topic}</small>}
+                {row.homework && <small>تکلیف · {row.homework}</small>}
+              </span>
+              <Pencil aria-label="ویرایش" />
+            </button>
+          ))}
+          {reason && <p className="warning">{reason}</p>}
+          {updated && merged && after && (
+            <>
+              <p>
+                اگر این ردیف‌ها مربوط به یک کلاس‌اند، با تأیید شما یک جلسه با وضعیت «
+                {statusLabel[merged.status]}» می‌ماند. مبحث، تکلیف و همهٔ پرداخت‌ها حفظ می‌شوند.
+              </p>
+              <div className="warning">
+                <b>نتیجهٔ ادغام در پرونده</b>
+                <p>
+                  جلسات برگزارشده از {fa(before.held.length)} به {fa(after.held.length)}
+                </p>
+                <p>
+                  بدهی از {money(before.debt)} به {money(after.debt)}
+                </p>
+                <p>
+                  اعتبار و پیش‌پرداخت از {money(before.credit + before.prepaid)} به{' '}
+                  {money(after.credit + after.prepaid)}
+                </p>
+                <p>کل پرداختی بدون تغییر · {money(after.total)}</p>
+              </div>
+              <small>
+                ادغام قابل بازگردانی نیست. اگر دو کلاس جدا بودند، روی ردیف مربوط بزنید و زمانش را اصلاح
+                کنید.
+              </small>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={async () => {
+                  if (await save(updated, { strict: true })) {
+                    setUndo(undefined)
+                    close()
+                    notify('جلسه‌ها ادغام شدند و مانده‌حساب به‌روز شد')
+                  }
+                }}
+              >
+                تأیید ادغام
+              </button>
+            </>
+          )}
+          <button type="button" className="secondary" disabled={busy} onClick={close}>
+            انصراف
+          </button>
+        </div>,
+      )
+    }
     if (m.kind === 'lesson')
       return wrap(
         m.l ? 'ثبت و ویرایش جلسه' : 'جلسه جدید',
-        <LessonForm {...props} lesson={m.l} day={m.day} />,
+        <LessonForm key={m.l?.id} {...props} lesson={m.l} day={m.day} edit={lesson} />,
       )
     if (m.kind === 'payment')
       return wrap(m.p ? 'ویرایش پرداخت' : 'ثبت پرداخت', <PaymentForm {...props} payment={m.p} />)

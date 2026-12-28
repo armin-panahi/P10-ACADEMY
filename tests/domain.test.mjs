@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { account, newLesson, removeStudent, replace, schedule } from '../src/domain.ts'
+import { account, newLesson, removeStudent, replace, schedule, slotId } from '../src/domain.ts'
+import { duplicateLessons, previewLessonMerge } from '../src/lesson-duplicates.ts'
 import { addDays, amount, fa, range, weekStart } from '../src/dates.ts'
 
 const start = '2026-12-26' // Saturday
@@ -73,6 +74,86 @@ test('moving an occurrence across weeks removes the original without changing fu
   assert.deepEqual(schedule(updated, start, day(13)), [next, attended])
   assert.equal(account(updated, student.id).debt, 0)
   assert.equal(account(updated, student.id).prepaid, 0)
+})
+
+test('a saved manual lesson takes the weekly slot without hiding other students or later classes', () => {
+  for (const status of ['planned', 'held', 'absent', 'cancelled']) {
+    const manual = { ...occurrence('manual', 0, status), minutes: 60 }
+    const state = data([manual], [], [student, second])
+    assert.deepEqual(
+      schedule(state, start, day(7)).map((l) => l.id),
+      [manual.id, 'two/' + start + '/16:00', 'one/' + day(7) + '/16:00', 'two/' + day(7) + '/16:00'],
+    )
+  }
+  const repeated = { ...student, slots: [...student.slots, ...student.slots] }
+  assert.equal(schedule(data([], [], [repeated]), start, start).length, 1)
+})
+
+test('a move reserves the original weekly ID and the destination, including across date ranges', () => {
+  const [original] = schedule(data(), start, start)
+  const moved = { ...original, date: day(7) }
+  const state = data([moved])
+  assert.deepEqual(schedule(state, start, start), [])
+  assert.deepEqual(schedule(state, day(7), day(7)), [moved])
+  assert.equal(schedule(state, start, day(14)).length, 2)
+})
+
+test('reviewing a double charge never mutates the source, preserves work and all receipts, and ignores unrelated rows', () => {
+  const [planned] = schedule(data(), start, start)
+  const manual = { ...occurrence('manual', 0), homework: 'Practice', completed: true }
+  const weekly = { ...planned, status: 'held', topic: 'Python' }
+  const cancelled = occurrence('cancelled', 0, 'cancelled')
+  const other = { ...manual, id: 'other', studentId: second.id }
+  const next = { ...occurrence('next', 0), time: '18:00' }
+  const payments = [payment('one', 60, manual.id), payment('two', 40, weekly.id), payment('three', 25)]
+  const original = data([manual, cancelled, other, weekly, next], payments, [student, second])
+  const snapshot = structuredClone(original)
+  assert.deepEqual(duplicateLessons(original.lessons), [[manual, weekly]])
+  const { merged, updated } = previewLessonMerge(original, slotId(manual))
+  assert.deepEqual(original, snapshot)
+  assert.deepEqual(merged, { ...weekly, homework: manual.homework, completed: true })
+  assert.deepEqual(updated.lessons, [cancelled, other, merged, next])
+  assert.deepEqual(updated.payments, [{ ...payments[0], lessonId: weekly.id }, ...payments.slice(1)])
+  const result = account(updated, student.id)
+  assert.equal(result.due(merged), 0)
+  assert.equal(result.due(next), 75)
+  assert.equal(result.total, 125)
+  assert.equal(previewLessonMerge(updated, slotId(merged)).updated, undefined)
+})
+
+test('a planned advance and a manual held class merge without charging again or losing credit', () => {
+  const [weekly] = schedule(data(), start, start)
+  const attended = occurrence('extra', 0)
+  const original = data(
+    [weekly, attended],
+    [payment('advance', 100, weekly.id), payment('cash', 100, attended.id)],
+  )
+  const { updated } = previewLessonMerge(original, weekly.id)
+  const result = account(updated, student.id)
+  assert.equal(result.held.length, 1)
+  assert.equal(result.total, 200)
+  assert.equal(result.credit, 100)
+  assert.equal(result.debt, 0)
+  assert.equal(result.prepaid, 0)
+  assert.deepEqual(schedule(updated, start, start), result.held)
+})
+
+test('ambiguous duplicates require manual review instead of discarding different details or moved IDs', () => {
+  const [planned, future] = schedule(data(), start, day(7))
+  const row = { ...planned, topic: 'A', homework: 'One' }
+  for (const patch of [
+    { topic: 'B' },
+    { homework: 'Two' },
+    { minutes: 60 },
+    { fee: 0 },
+    { online: true },
+    { id: future.id },
+  ]) {
+    const previous = data([row, { ...row, id: 'manual', ...patch }])
+    const proposal = previewLessonMerge(previous, row.id)
+    assert.ok(proposal.error)
+    assert.equal(proposal.updated, undefined)
+  }
 })
 
 test('only held classes affect counts and debt, using each recorded fee even after a rate change', () => {

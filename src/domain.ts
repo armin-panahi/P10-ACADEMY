@@ -27,20 +27,27 @@ export function newLesson(
   }
 }
 
-// A stable ID based on the original time lets an exception move across weeks without regenerating the old slot.
+export const slotId = (l: Pick<Lesson, 'studentId' | 'date' | 'time'>) =>
+  [l.studentId, l.date, l.time].join('/')
+
 export function schedule(data: Data, from: string, to: string) {
   const active = data.students.filter((s) => !s.archived)
   const ids = new Set(active.map((s) => s.id))
+  // Keep the original occurrence suppressed after a move. A manual entry
+  // may have a UUID instead, so reserve the actual time as well.
   const overridden = new Set(data.lessons.map((l) => l.id))
   const rows = data.lessons.filter((l) => ids.has(l.studentId) && l.date >= from && l.date <= to)
+  for (const row of rows) overridden.add(slotId(row))
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const day = new Date(d).getUTCDay()
     for (const s of active) {
       if (s.start > d) continue
       for (const slot of s.slots) {
         if (slot.day !== day) continue
-        const id = [s.id, d, slot.time].join('/')
-        if (!overridden.has(id)) rows.push(newLesson(s, d, slot.time, slot.minutes, id))
+        const id = slotId({ studentId: s.id, date: d, time: slot.time })
+        if (overridden.has(id)) continue
+        overridden.add(id)
+        rows.push(newLesson(s, d, slot.time, slot.minutes, id))
       }
     }
   }

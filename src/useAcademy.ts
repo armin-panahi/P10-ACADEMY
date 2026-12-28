@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { hasNewLessonCollision } from '../server/validate.mjs'
 import { backupKey, type BackupKey } from './backup'
 import {
   deleteCopy,
@@ -72,6 +73,8 @@ function message(code: unknown) {
       return 'اطلاعات این صفحه قدیمی است. پیش از تازه‌سازی، ورودی‌های فرم را کپی کنید.'
     case 413:
       return 'حجم اطلاعات از ظرفیت ذخیره‌سازی بیشتر است.'
+    case 422:
+      return 'این دانش‌آموز در همین تاریخ و ساعت جلسه دارد. همان جلسه را ویرایش کنید.'
     case 429:
       return 'تعداد تلاش‌ها زیاد است. ده دقیقه دیگر دوباره امتحان کنید.'
     case 503:
@@ -315,6 +318,8 @@ export function useAcademy() {
     return run(async () => {
       if (!state || (fault && fault !== 'offline'))
         throw new Error('ابتدا وضعیت همگام‌سازی را بررسی کنید.')
+      // Check before queueing an offline copy, which also updates the visible ledger.
+      if (hasNewLessonCollision(state.data.lessons, data.lessons)) throw 422
       const canMerge = !options.strict && !copy?.pending
       let local: LocalCopy | undefined
       async function queue(snapshot: Snapshot, secret: BackupKey, previous: LocalCopy) {

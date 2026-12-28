@@ -74,6 +74,8 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
   const names = (items: Lesson[]) => items.map((item) => people.get(item.studentId)?.name).join('، ')
   const validHours = from && to && from < to
   const collisions = moving ? conflicts(moving, list(moving.date)) : []
+  const occupied =
+    moving && collisions.some((l) => l.studentId === moving.studentId && l.time === moving.time)
   const leading = (new Date(first).getUTCDay() + 1) % 7
 
   function stopDrag() {
@@ -296,14 +298,21 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
               منتقل شود؟
             </p>
             <small>برنامه هفتگی تغییری نمی‌کند.</small>
-            {collisions.length > 0 && (
-              <p role="alert">این ساعت با کلاس {names(collisions)} تداخل دارد.</p>
+            {occupied ? (
+              <p role="alert">
+                برای این دانش‌آموز در ساعت مقصد یک کلاس وجود دارد. زمان دیگری انتخاب کنید.
+              </p>
+            ) : (
+              collisions.length > 0 && (
+                <p role="alert">این ساعت با کلاس {names(collisions)} تداخل دارد.</p>
+              )
             )}
             <div className="pair">
               <button
                 className="primary"
-                disabled={busy}
+                disabled={busy || !!occupied}
                 onClick={async () => {
+                  if (occupied) return
                   const next = { ...data, lessons: replace(data.lessons, moving) }
                   if (await save(next, 'جلسه جابه‌جا شد')) {
                     setMoving(undefined)
@@ -311,7 +320,7 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
                   }
                 }}
               >
-                {collisions.length ? 'با وجود تداخل منتقل کن' : 'تأیید جابه‌جایی'}
+                {collisions.length && !occupied ? 'با وجود تداخل منتقل کن' : 'تأیید جابه‌جایی'}
               </button>
               <button className="secondary" disabled={busy} onClick={closeMove}>
                 انصراف
