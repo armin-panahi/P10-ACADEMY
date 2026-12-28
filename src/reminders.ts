@@ -45,7 +45,7 @@ export async function remind(rows: Lesson[]) {
         lang: 'fa',
         dir: 'rtl',
       })
-    else new Notification('P10 Academy', { body, tag })
+    else new Notification('P10 Academy', { body, tag, icon: '/icon-192.png', lang: 'fa', dir: 'rtl' })
     sessionStorage.setItem(tag, '1')
   }
 }

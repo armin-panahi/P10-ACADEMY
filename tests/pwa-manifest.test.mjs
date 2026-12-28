@@ -60,3 +60,24 @@ test('installation previews use the approved synthetic mobile and desktop screen
     assert.deepEqual(checkPng(preview), read('docs/images/' + file + '.png'))
   }
 })
+
+test('browser icons provide scalable artwork and valid multi-size PNG fallbacks', () => {
+  assert.match(html, /sizes="any" href="\/p10-mark.svg"/)
+  assert.match(html, /href="\/favicon.ico"/)
+  for (const file of ['p10-mark', 'p10-logo', 'p10-logo-reverse']) {
+    const svg = read('public/' + file + '.svg').toString()
+    assert.match(svg, /<path /)
+    assert.doesNotMatch(svg, /<(text|image|script)\b/)
+  }
+  const ico = read('public/favicon.ico')
+  assert.equal(ico.readUInt16LE(2), 1)
+  assert.equal(ico.readUInt16LE(4), 4)
+  for (const [i, size] of [16, 24, 32, 48].entries()) {
+    const entry = 6 + 16 * i
+    const offset = ico.readUInt32LE(entry + 12)
+    assert.equal(ico[entry], size)
+    assert.equal(ico[entry + 1], size)
+    assert.equal(ico.readUInt32BE(offset + 16), size)
+    assert.equal(ico.readUInt32BE(offset + 20), size)
+  }
+})

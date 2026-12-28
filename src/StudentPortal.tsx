@@ -570,7 +570,7 @@ function Dashboard({
       <header className="sp-header">
         <div className="sp-wrap">
           <button className="sp-logo" dir="ltr" onClick={() => change(0)} aria-label="P10 Academy">
-            <b>P10</b> ACADEMY
+            <Brand />
           </button>
           <div className="sp-nav" role="navigation" aria-label="بخش‌های پنل دانش‌آموز">
             {tabs.map(([label, Icon], i) => (

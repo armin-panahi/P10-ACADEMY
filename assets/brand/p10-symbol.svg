@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#101F3D">
+  <title>P10 Academy</title>
+  <defs>
+    <linearGradient id="fold" x1="0" y1="0" x2="0.35" y2="1">
+      <stop stop-color="#FFC235"/>
+      <stop offset="1" stop-color="#EF9410"/>
+    </linearGradient>
+  </defs>
+  <path fill="#101F3D" d="M0 22.5 30 0H64C85 0 100 14.5 100 35.5S85 71 64 71H31V47H62C70.5 47 75 42.5 75 35.5S70.5 24 62 24H31V21L0 44Z"/>
+  <path fill="#FFB524" d="M0 43 32 19V71H61L40.5 100H11.5V51.375L0 60Z"/>
+  <path fill="url(#fold)" d="M0 43 32 19V71L11.5 100V51.375L0 60Z"/>
+</svg>

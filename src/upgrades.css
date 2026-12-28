@@ -239,9 +239,8 @@ dialog > .row ~ .no-results {
   aside {
     padding-block: 10px;
   }
-  aside .brand img {
-    height: 40px;
-    width: 40px;
+  aside .brand {
+    width: 116px;
   }
   nav {
     margin-block: 12px;
@@ -286,10 +285,6 @@ dialog > .row ~ .no-results {
 @media (max-height: 540px) and (min-width: 540px) {
   .shell aside {
     padding-block: 5px;
-  }
-  .shell .brand img {
-    width: 38px;
-    height: 38px;
   }
   .shell nav button {
     min-height: 44px;

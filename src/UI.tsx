@@ -5,12 +5,10 @@ import './dialog-responsive.css'
 
 export function Brand() {
   return (
-    <div dir="ltr" className="brand">
-      <img src="/p10-mark.svg" alt="" width="50" height="50" />
-      <span>
-        P10<small>ACADEMY</small>
-      </span>
-    </div>
+    <span className="brand" role="img" aria-label="P10 Academy" dir="ltr">
+      <img src="/p10-logo.svg" alt="" width="289" height="100" />
+      <img src="/p10-logo-reverse.svg" alt="" width="289" height="100" />
+    </span>
   )
 }
 export function Person({ s, sub }: { s: Student; sub?: ReactNode }) {

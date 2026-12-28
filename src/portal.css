@@ -73,19 +73,8 @@
 .sp-shell :is(button, a, summary) {
   scroll-margin-block-end: calc(var(--sp-clearance) + 10px);
 }
-.sp-logo {
-  font:
-    900 21px Arial,
-    sans-serif;
-  letter-spacing: -0.6px;
-}
-.sp-logo b {
-  white-space: nowrap;
-  background: #19264e;
-  color: white;
-  border-radius: 8px;
-  padding: 4px 8px;
-  letter-spacing: 0;
+.sp-logo .brand {
+  width: 128px;
 }
 .sp-nav {
   gap: clamp(10px, 2vw, 35px);
@@ -517,10 +506,6 @@
   background: #10182a;
   --sp-green: #63d7bf;
 }
-[data-theme='dark'] .sp-logo b {
-  background: #ffdc88;
-  color: #132140;
-}
 [data-theme='dark'] .sp-switch {
   flex-direction: row;
   background: #405476;
@@ -542,8 +527,8 @@
     padding: 0 6px;
     white-space: nowrap;
   }
-  .sp-logo {
-    font-size: 17px;
+  .sp-logo .brand {
+    width: 114px;
   }
   .sp-tools {
     gap: 12px;
@@ -571,9 +556,8 @@
   .sp-header .sp-wrap {
     gap: 8px;
   }
-  .sp-logo {
-    font-size: 15px;
-    gap: 5px;
+  .sp-logo .brand {
+    width: 100px;
   }
   .sp-nav {
     gap: 2px;
@@ -597,9 +581,8 @@
   .sp-header .sp-wrap {
     min-height: 62px;
   }
-  .sp-logo {
-    font-size: 16px;
-    gap: 5px;
+  .sp-logo .brand {
+    width: 110px;
   }
   .sp-switch {
     width: 49px;
@@ -818,9 +801,6 @@
   }
 }
 @media (max-width: 355px) {
-  .sp-logo {
-    font-size: 14px;
-  }
   .sp-card {
     padding-inline: 12px;
   }

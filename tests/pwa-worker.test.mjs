@@ -79,6 +79,10 @@ test('only revisioned static files are precached, including lazy chunks and font
     'manifest.webmanifest',
     'student.webmanifest',
     'icon-maskable-512.png',
+    'p10-logo.svg',
+    'p10-logo-reverse.svg',
+    'p10-mark.svg',
+    'favicon.ico',
   ]) {
     assert.ok(entries.has('/' + file), file)
   }

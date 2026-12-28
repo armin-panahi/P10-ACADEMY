@@ -68,6 +68,14 @@ const sizes = [
 const compact = [sizes[0], sizes[2], sizes[4]]
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 
+async function checkBrand(container, reverse = false) {
+  const logo = container.locator('.brand img:visible')
+  await logo.evaluate((image) => image.decode())
+  assert.equal(await logo.getAttribute('src'), reverse ? '/p10-logo-reverse.svg' : '/p10-logo.svg')
+  const box = await logo.boundingBox()
+  assert.ok(box.width >= 96 && Math.abs(box.width / box.height - 2.89) < 0.02)
+}
+
 async function check(p, screen, viewports = sizes) {
   for (const [width, height] of viewports) {
     await p.setViewportSize({ width, height })
@@ -108,6 +116,7 @@ export async function verifyResponsive({ p, base, browser }) {
   const close = () => click(dialog, 'بستن')
   await nav('داشبورد')
   await check(p, 'dashboard')
+  await checkBrand(p.locator('aside'))
   await nav('دانش‌آموزان')
   await check(p, 'students', compact)
   await p.locator('.workspace .row').first().click()
@@ -116,6 +125,14 @@ export async function verifyResponsive({ p, base, browser }) {
     await click(p, name)
     await dialog.waitFor()
     await check(p, name, compact)
+    if (name === 'صورت‌حساب') {
+      await p.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+      await checkBrand(dialog, true)
+      await p.emulateMedia({ media: 'print' })
+      await checkBrand(p.locator('.p10-statement-print'))
+      await p.emulateMedia({ media: 'screen' })
+      await p.evaluate(() => (document.documentElement.dataset.theme = 'light'))
+    }
     await dialog.evaluate((el) => {
       el.scrollTop = el.scrollHeight
     })
@@ -177,10 +194,14 @@ export async function verifyResponsive({ p, base, browser }) {
     await page.goto(base + '/?view=student')
     const input = page.locator('input[name=studentCode]')
     await input.waitFor()
+    await checkBrand(page.locator('.login'))
     await check(page, 'student login', compact)
     await input.fill(code)
     await click(page, 'ورود')
     await page.locator('.sp-shell').waitFor()
+    await checkBrand(page.locator('.sp-logo'))
+    await click(page, 'حالت تاریک')
+    await checkBrand(page.locator('.sp-logo'), true)
     for (const tab of ['خانه', 'کلاس‌ها', 'تکالیف', 'پیشرفت', 'مالی', 'دوره‌ها']) {
       await page.locator('.sp-nav').getByRole('button', { name: tab, exact: true }).tap()
       if (tab === 'دوره‌ها') await page.getByText('هنوز دوره‌ای نداری').waitFor()

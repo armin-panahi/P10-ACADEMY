@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Download, FileText, Printer } from 'lucide-r
 import type { Data, Student } from './model'
 import { fa, fullDate, money, today } from './dates'
 import { account } from './domain'
-import { Empty, Modal } from './UI'
+import { Brand, Empty, Modal } from './UI'
 import { jalaliDate, overview, paymentsCSV, receipts } from './reports-helpers'
 import './reports.css'
 
@@ -159,7 +159,7 @@ function StatementContent({ data, s }: StatementProps) {
   return (
     <article className="p10-statement">
       <div className="rep-letterhead">
-        <strong dir="ltr">P10 ACADEMY</strong>
+        <Brand />
         <small>{fullDate(today())}</small>
       </div>
       <h2>صورت‌حساب {s.name}</h2>

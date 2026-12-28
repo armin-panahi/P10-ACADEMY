@@ -13,6 +13,9 @@ const publicFiles = [
   'icon-512.png',
   'icon-maskable-512.png',
   'p10-mark.svg',
+  'p10-logo.svg',
+  'p10-logo-reverse.svg',
+  'favicon.ico',
   'classroom.webp',
 ]
 

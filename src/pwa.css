@@ -143,12 +143,8 @@
   .login .stack {
     gap: 8px;
   }
-  .login .brand img {
-    height: 36px;
-    width: 36px;
-  }
   .login .brand {
-    font-size: 22px;
+    width: 112px;
   }
   .login h1 {
     font-size: 20px;

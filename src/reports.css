@@ -126,8 +126,8 @@
   padding-block: 6px 12px;
   margin-bottom: 16px;
 }
-.rep-letterhead strong {
-  letter-spacing: 0.08em;
+.rep-letterhead .brand {
+  width: 110px;
 }
 .p10-statement dl {
   font-size: 14px;

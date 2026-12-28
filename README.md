@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="public/icon-192.png" width="82" height="82" alt="P10 Academy" />
-
-# P10 Academy    
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/p10-logo-reverse.svg" />
+    <img src="public/p10-logo.svg" width="260" alt="P10 Academy" />
+  </picture>
+</h1>
 
 **مدیریت کلاس‌های خصوصی برنامه‌نویسی**
 
@@ -12,7 +15,7 @@ A Persian, right-to-left workspace for independent tutors.
 [![CI](https://github.com/armin-panahi/P10-ACADEMY/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armin-panahi/P10-ACADEMY/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-b98128)](LICENSE)
 
-[راهنمای پنل](docs/guide.md) · [نصب و اجرا](docs/setup.md) · [تغییرات نسخه‌ها](CHANGELOG.md) · [English](docs/english.md)
+[راهنمای پنل](docs/guide.md) · [نصب و اجرا](docs/setup.md) · [هویت بصری](assets/brand/README.md) · [تغییرات نسخه‌ها](CHANGELOG.md) · [English](docs/english.md)
 
 </div>
 
