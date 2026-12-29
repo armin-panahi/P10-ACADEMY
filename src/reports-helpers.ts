@@ -2,6 +2,8 @@ import jalaali from 'jalaali-js'
 import type { Data, Payment, Student } from './model.ts'
 import { addDays, fa, weekStart } from './dates.ts'
 import { account, schedule } from './domain.ts'
+import { receiptNumber } from './receipt-number.ts'
+import { methods } from './payments.ts'
 
 const monthFormat = new Intl.DateTimeFormat('fa-IR', { timeZone: 'UTC', month: 'long' })
 const jalaliFormat = new Intl.DateTimeFormat('fa-IR', {
@@ -28,7 +30,10 @@ export function monthAt(date: string, offset = 0) {
 }
 
 function income(payments: Payment[], start: string, end: string) {
-  return payments.reduce((sum, p) => sum + (p.date >= start && p.date <= end ? p.amount : 0), 0)
+  return payments.reduce(
+    (sum, p) => sum + (p.date >= start && p.date <= end ? (p.refundOf ? -p.amount : p.amount) : 0),
+    0,
+  )
 }
 
 // Cash receipts and scheduled fees describe different events. Never add them together.
@@ -36,10 +41,21 @@ export function overview(data: Data, now: string) {
   const current = monthAt(now)
   const next = monthAt(now, 1)
   const upcoming = schedule(data, next.start, next.end).filter((l) => l.status === 'planned')
-  const plans = upcoming.reduce((sum, l) => sum + l.fee, 0)
+  // Simulate attendance only for estimating group fees, never persist the projection.
+  const forecast = {
+    ...data,
+    payments: [],
+    lessons: [
+      ...data.lessons.filter((l) => l.status === 'held'),
+      ...upcoming.map((l) => ({ ...l, status: 'held' as const })),
+    ],
+  }
+  let plans = 0
   let debt = 0
   let archivedDebt = 0
   for (const student of data.students) {
+    const projection = account(forecast, student.id)
+    for (const l of upcoming) if (l.studentId === student.id) plans += projection.bill.charge(l)
     const balance = account(data, student.id).debt
     if (student.archived) archivedDebt += balance
     else debt += balance
@@ -82,14 +98,31 @@ function csvCell(value: string | number) {
 
 export function paymentsCSV(rows: { payment: Payment; student: Student }[]) {
   const content = [
-    ['تاریخ شمسی', 'تاریخ میلادی', 'دانش‌آموز', 'وضعیت پرونده', 'دریافت (تومان)', 'یادداشت'],
+    [
+      'تاریخ شمسی',
+      'تاریخ میلادی',
+      'دانش‌آموز',
+      'وضعیت پرونده',
+      'دریافت (تومان)',
+      'یادداشت',
+      'نوع تراکنش',
+      'شماره رسید',
+      'روش',
+      'پیگیری',
+      'رسید اصلی',
+    ],
     ...rows.map(({ payment: p, student: s }) => [
       jalaliDate(p.date),
       p.date,
       s.name,
       s.archived ? 'بایگانی' : 'فعال',
-      p.amount,
+      p.refundOf ? -p.amount : p.amount,
       p.note,
+      p.refundOf ? 'بازپرداخت' : 'پرداخت',
+      receiptNumber(p.id),
+      p.method ? methods[p.method] : '',
+      p.reference ?? '',
+      p.refundOf ? receiptNumber(p.refundOf) : '',
     ]),
   ]
   return '\uFEFF' + content.map((row) => row.map(csvCell).join(',')).join('\r\n')

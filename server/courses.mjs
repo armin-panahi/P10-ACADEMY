@@ -33,11 +33,17 @@ export function canWatch(state, role, grantId, media) {
 
 function write(state, library) {
   // The teacher's offline copy and open forms track records, not playhead updates.
-  return saveData(state.data, state.revision, state.auth, {
-    grants: state.portal?.grants ?? [],
-    revision: publicRevision(state),
-    library,
-  })
+  return saveData(
+    state.data,
+    state.revision,
+    state.auth,
+    {
+      grants: state.portal?.grants ?? [],
+      revision: publicRevision(state),
+      library,
+    },
+    state.vault,
+  )
 }
 
 export async function reserveMedia(req, media) {

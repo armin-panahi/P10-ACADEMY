@@ -1,0 +1,70 @@
+.vault > .link {
+  align-self: flex-start;
+}
+.vault details {
+  border-block-start: 1px solid var(--line);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.vault summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px;
+  font-size: 15px;
+}
+.vault summary::after {
+  content: '+';
+  margin-inline-start: auto;
+  font-size: 21px;
+}
+.vault details[open] summary::after {
+  content: '−';
+}
+.vault summary svg {
+  color: var(--muted);
+  width: 18px;
+}
+.vault summary span,
+.vault label,
+.vault select {
+  min-width: 0;
+}
+.vault-changes {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  padding: 4px 14px;
+  margin-bottom: 12px;
+}
+.vault-changes > div {
+  padding-block: 8px;
+  font-size: 14px;
+}
+.vault-changes > div + div {
+  border-top: 1px solid var(--line);
+}
+.vault-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.vault .tabs {
+  margin: 0;
+  width: 100%;
+}
+.vault .tabs button {
+  min-width: 0;
+  white-space: normal;
+  padding-inline: 4px;
+}
+.vault .secondary {
+  width: 100%;
+  margin-top: 8px;
+}
+.vault small {
+  overflow-wrap: anywhere;
+}

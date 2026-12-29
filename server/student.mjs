@@ -102,13 +102,17 @@ export function studentView(data, grant) {
     level: s.learning.level,
     topics: s.learning.topics.map(({ id, title, state }) => ({ id, title, state })),
   }
+  const slots = (rows) => rows.map(({ day, time, minutes }) => ({ day, time, minutes }))
+  const rate = ({ date, fee, mode, size, discount }) => ({ date, fee, mode, size, discount })
   const student = {
     id: s.id,
     name: s.name,
     subject: s.subject,
     fee: s.fee,
     start: s.start,
-    slots: s.slots.map(({ day, time, minutes }) => ({ day, time, minutes })),
+    slots: slots(s.slots),
+    schedules: s.schedules?.map((row) => ({ date: row.date, slots: slots(row.slots) })),
+    rates: s.rates?.map(rate),
     skippedSlots: s.skippedSlots?.filter((key) => key.slice(0, 10) >= today),
     online: !!s.online,
     meeting: s.online ? s.meeting : undefined,
@@ -124,6 +128,7 @@ export function studentView(data, grant) {
       minutes: l.minutes,
       status: l.status,
       fee: l.fee,
+      plan: l.plan && rate(l.plan),
       topic: l.status === 'held' ? l.topic : '',
       homework: l.status === 'held' ? l.homework : '',
       completed: l.status === 'held' && !!l.completed,
@@ -132,6 +137,13 @@ export function studentView(data, grant) {
     }))
   const payments = data.payments
     .filter((p) => p.studentId === s.id)
-    .map(({ id, studentId, date, amount, lessonId }) => ({ id, studentId, date, amount, lessonId }))
+    .map(({ id, studentId, date, amount, lessonId, refundOf }) => ({
+      id,
+      studentId,
+      date,
+      amount,
+      lessonId,
+      ...(refundOf && { refundOf }),
+    }))
   return { students: [student], lessons, payments }
 }

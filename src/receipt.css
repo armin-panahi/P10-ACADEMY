@@ -1,0 +1,103 @@
+.proof-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.proof-actions button {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.p10-receipt {
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid var(--line);
+  border-top: 5px solid #f9af24;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.proof-logo,
+.p10-receipt dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.proof-logo {
+  flex-direction: row-reverse;
+}
+.proof-logo .brand {
+  width: clamp(90px, 25vw, 135px);
+}
+.proof-logo small,
+.p10-receipt dt small {
+  text-align: right;
+  font-size: 13px;
+}
+.proof-total {
+  text-align: center;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: clamp(18px, 5vw, 23px);
+  font-weight: 850;
+}
+.p10-receipt h3 {
+  font-size: 15px;
+  margin-top: 18px;
+  margin-bottom: 6px;
+  break-after: avoid;
+}
+.p10-receipt dl {
+  margin: 0;
+  font-size: 14px;
+}
+.p10-receipt dl > div {
+  padding-block: 7px;
+  line-height: 1.8;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.p10-receipt dt {
+  color: var(--muted);
+}
+.p10-receipt dd {
+  min-width: 0;
+  margin: 0;
+  margin-inline: auto 0;
+  text-align: left;
+  font-weight: 650;
+}
+.p10-receipt-print {
+  display: none;
+}
+@media print {
+  html:has(.p10-receipt-print),
+  body:has(.p10-receipt-print) {
+    background: white !important;
+    color: #142442 !important;
+    color-scheme: light;
+    overflow: visible !important;
+    --ink: #142442;
+    --muted: #354765;
+    --line: #ccc;
+    --cream: #fff5da;
+  }
+  body:has(.p10-receipt-print) > :not(.p10-receipt-print),
+  body:has(.p10-receipt-print) dialog,
+  body:has(.p10-receipt-print) dialog::backdrop {
+    display: none !important;
+  }
+  .p10-receipt-print {
+    display: block;
+  }
+  .p10-receipt {
+    border-radius: 0;
+    border-inline: 0;
+    padding: 12px 0;
+  }
+}

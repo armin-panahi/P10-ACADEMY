@@ -15,5 +15,7 @@ Thumbs.db
 
 # Private dashboard exports
 *.p10
+*.vault/
+P10-*.pdf
 P10-receipts-*.csv
 P10-*.ics

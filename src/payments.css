@@ -1,3 +1,44 @@
+.transfer-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.payment-more summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 9px;
+}
+.transfer-fields label {
+  min-width: 0;
+}
+.pack-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  font-size: 14px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.pack-summary progress {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #27806b;
+}
+.receipt-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.receipt-actions .icon {
+  width: 44px;
+  height: 44px;
+}
+.receipt-actions .icon:first-child {
+  color: var(--ink);
+  background: var(--cream);
+}
 .receipt-history {
   container-type: inline-size;
 }
@@ -169,19 +210,16 @@
   }
   .receipt-entry .receipt-edit {
     grid-row: 1;
-    grid-column: 1 / -1;
+    grid-column: 1;
     padding-inline: 0;
   }
-  .receipt-entry .receipt-remove {
+  .receipt-entry .receipt-actions {
     grid-row: 1;
     grid-column: 2;
-    z-index: 1;
+    flex-direction: column;
   }
   .receipt-heading {
     gap: 2px 8px;
-  }
-  .receipt-edit:not(:disabled) .receipt-heading {
-    padding-inline-end: 48px;
   }
   .receipt-heading > b:first-child {
     flex-basis: 100%;

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { CalendarDays, Pencil, Trash2, Wallet } from 'lucide-react'
+import { CalendarDays, Pencil, Trash2, Wallet, ReceiptText } from 'lucide-react'
+import { receiptNumber } from './receipt-number'
+import { methods } from './payments'
 import { account, statusLabel } from './domain'
 import { duplicateLessons } from './lesson-duplicates'
 import { fa, fullDate, latin, money } from './dates'
@@ -20,7 +22,7 @@ export function ReceiptBreakdown({
   focus?: string
   compact?: boolean
 }) {
-  const { parts, credit, source, missing } = receipt
+  const { parts, credit, source, missing, payment, refunded } = receipt
   const visible =
     compact && parts.length > 3
       ? focus
@@ -29,6 +31,16 @@ export function ReceiptBreakdown({
       : parts
   return (
     <span className="receipt-parts">
+      {payment.refundOf && (
+        <small>
+          بازپرداخت بابت رسید <bdi>{receiptNumber(payment.refundOf)}</bdi>
+        </small>
+      )}
+      {refunded > 0 && (
+        <small>
+          بازپرداخت شده · {money(refunded)} — خالص دریافتی · {money(payment.amount - refunded)}
+        </small>
+      )}
       {source && (
         <small>
           جلسهٔ اولیه · {label(source)} · {statusLabel[source.status]}
@@ -108,6 +120,8 @@ export function DeletePayment({
   const before = account(data, student.id)
   const saved = before.payments.find((p) => p.id === payment.id)
   if (!saved) return <p role="alert">این پرداخت دیگر در پرونده وجود ندارد.</p>
+  if (before.refunded.has(saved.id))
+    return <p role="alert">این رسید بازپرداخت دارد. ابتدا بازپرداخت‌های آن را بررسی کنید.</p>
   const next = removePayment(data, saved)
   return (
     <div className="stack">
@@ -124,7 +138,7 @@ export function DeletePayment({
       </p>
       <PaymentImpact before={before} after={account(next, student.id)} />
       <button className="primary destructive" disabled={busy} onClick={() => save(next)}>
-        تأیید حذف پرداخت
+        {saved.refundOf ? 'تأیید حذف بازپرداخت' : 'تأیید حذف پرداخت'}
       </button>
       <button className="secondary" disabled={busy} onClick={cancel}>
         انصراف
@@ -140,6 +154,7 @@ type Props = {
   profile?: Student
   pay: (l: Lesson) => void
   edit: (p: Payment) => void
+  receipt: (p: Payment) => void
   remove: (p: Payment) => void
 }
 
@@ -151,7 +166,16 @@ const normalize = (s: string) =>
     .replace(/[٬,،\s\u200c]/g, '')
 const pageSize = 12
 
-export function PaymentHistory({ payments, people, accounts, profile, pay, edit, remove }: Props) {
+export function PaymentHistory({
+  payments,
+  people,
+  accounts,
+  profile,
+  pay,
+  edit,
+  remove,
+  receipt: openReceipt,
+}: Props) {
   const [filter, setFilter] = useState('all')
   const [lesson, setLesson] = useState('')
   const [query, setQuery] = useState('')
@@ -164,16 +188,31 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
   if (!payments.length && !lessons.length) return <Empty>پرداختی ثبت نشده است.</Empty>
   const receipts = payments.map((p) => receiptDetails(accounts.get(p.studentId)!, p))
   const selected = lessons.find((l) => l.id === lesson)
-  const focus = selected?.id ?? ''
+  const focus = selected && ledger ? ledger.bill.owner(selected).id : ''
   const duplicate =
-    selected && ledger && duplicateLessons(ledger.lessons).some((group) => group.includes(selected))
+    selected &&
+    ledger &&
+    duplicateLessons(ledger.lessons).some(
+      (group) => group.includes(selected) || group.includes(ledger.bill.owner(selected)),
+    )
   const search = normalize(query)
   const matches = receipts.filter(({ payment: p, parts }) => {
-    if (focus && !parts.some((part) => part.lesson.id === focus)) return false
+    if (focus && ledger) {
+      const source = p.refundOf ? payments.find((value) => value.id === p.refundOf) : p
+      const allocated = source && ledger.allocated.get(source.id)
+      if (
+        !allocated?.some((part) => part.lesson.id === focus) &&
+        source?.lessonId !== selected?.id &&
+        source?.lessonId !== focus
+      )
+        return false
+    }
     if (!search) return true
     return [
       people.get(p.studentId)!.name,
       p.note,
+      p.reference ?? '',
+      receiptNumber(p.id),
       String(p.amount),
       fullDate(p.date),
       ...parts.flatMap(({ lesson: l }) => [label(l), l.topic]),
@@ -192,6 +231,7 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
       rows: matches.filter((r) => r.parts.some((v) => v.lesson.status === 'planned')),
     },
     { key: 'credit', title: 'دارای اعتبار', rows: matches.filter((r) => r.credit > 0) },
+    { key: 'refund', title: 'بازپرداخت‌ها', rows: matches.filter((r) => r.payment.refundOf) },
     { key: 'multiple', title: 'چند جلسه‌ای', rows: matches.filter((r) => r.parts.length > 1) },
   ]
   const rows = groups.find((g) => g.key === filter)!.rows
@@ -216,7 +256,7 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
           lessons.length > 0 && (
             <select
               aria-label="پرداخت‌های یک جلسه"
-              value={focus}
+              value={selected?.id ?? ''}
               onChange={(e) => {
                 setLesson(e.target.value)
                 setFilter('all')
@@ -248,15 +288,19 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
       {selected && profile && ledger && (
         <div className="lesson-overview receipt-balance">
           <div>
-            <b>پرداختی این جلسه · {money(ledger.paid.get(selected.id) ?? 0)}</b>
+            <b>
+              {selected.plan ? 'پرداختی طرح' : 'پرداختی این جلسه'} · {money(ledger.paid.get(focus) ?? 0)}
+            </b>
             <small>
-              {ledger.due(selected) ? 'ماندهٔ جلسه · ' + money(ledger.due(selected)) : 'تسویه شده'}
+              {ledger.due(ledger.bill.owner(selected))
+                ? 'مانده · ' + money(ledger.due(ledger.bill.owner(selected)))
+                : 'تسویه شده'}
             </small>
           </div>
           {duplicate && <small className="debt">ابتدا جلسهٔ تکراری را در بخش جلسات بررسی کنید.</small>}
-          {!profile.archived && !duplicate && ledger.due(selected) > 0 && (
-            <button type="button" className="primary" onClick={() => pay(selected)}>
-              {selected.status === 'planned' ? 'ثبت پیش‌پرداخت' : 'پرداخت این جلسه'}
+          {!profile.archived && !duplicate && ledger.due(ledger.bill.owner(selected)) > 0 && (
+            <button type="button" className="primary" onClick={() => pay(ledger.bill.owner(selected))}>
+              {ledger.bill.owner(selected).status === 'planned' ? 'ثبت پیش‌پرداخت' : 'پرداخت این جلسه'}
             </button>
           )}
         </div>
@@ -276,8 +320,11 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
             >
               <span className="receipt-heading">
                 {!profile && <b>{student.name}</b>}
-                <span>دریافت در {fullDate(p.date)}</span>
-                <b className="success">{money(p.amount)}</b>
+                <span>
+                  {p.refundOf ? 'بازپرداخت در ' : 'دریافت در '}
+                  {fullDate(p.date)}
+                </span>
+                <b className={p.refundOf ? 'debt' : 'success'}>{money(p.amount)}</b>
                 {!student.archived && (
                   <span className="link">
                     <Pencil />
@@ -286,23 +333,45 @@ export function PaymentHistory({ payments, people, accounts, profile, pay, edit,
                 )}
               </span>
               <ReceiptBreakdown receipt={receipt} focus={focus} compact={!student.archived} />
+              {(p.method || p.reference) && (
+                <small>
+                  {p.method && methods[p.method]}{' '}
+                  {p.reference && (
+                    <>
+                      {' '}
+                      · پیگیری <bdi>{p.reference}</bdi>
+                    </>
+                  )}
+                </small>
+              )}
               {p.note && (
                 <small className="receipt-note" title={p.note}>
                   {p.note}
                 </small>
               )}
             </button>
-            {!student.archived && (
+            <div className="receipt-actions">
               <button
                 type="button"
-                className="icon receipt-remove"
-                title="حذف پرداخت"
-                aria-label={'حذف پرداخت ' + description}
-                onClick={() => remove(p)}
+                className="icon"
+                title="مشاهده رسید"
+                aria-label={'مشاهده رسید ' + description}
+                onClick={() => openReceipt(p)}
               >
-                <Trash2 />
+                <ReceiptText />
               </button>
-            )}
+              {!student.archived && !receipt.refunded && (
+                <button
+                  type="button"
+                  className="icon receipt-remove"
+                  title={p.refundOf ? 'حذف بازپرداخت' : 'حذف پرداخت'}
+                  aria-label={(p.refundOf ? 'حذف بازپرداخت ' : 'حذف پرداخت ') + description}
+                  onClick={() => remove(p)}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </div>
           </div>
         )
       })}

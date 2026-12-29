@@ -5,6 +5,7 @@ import {
   Download,
   FileUp,
   FolderSync,
+  History,
   MonitorOff,
   ShieldCheck,
   Sun,
@@ -24,6 +25,7 @@ import type { Data } from './model'
 import { requestReminder, reminderPreference } from './reminders'
 import { setTheme, usePwa } from './install'
 import { OfflineSettings, InstallGuide } from './Pwa'
+import { OfflineComparison } from './OfflineComparison'
 import type { Device } from './useAcademy'
 
 export type SecurityAction = 'password' | 'revoke' | 'restore' | 'enable2fa' | 'disable2fa'
@@ -36,6 +38,7 @@ type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install' | 'offline
 type Props = SecurityProps & {
   device: Device
   startOffline: boolean
+  recovery: () => void
   data: Data
   busy: boolean
   error: string
@@ -88,6 +91,7 @@ const picker = (
   }
 ).showDirectoryPicker
 export function Settings({
+  recovery,
   device,
   startOffline,
   data,
@@ -274,6 +278,12 @@ export function Settings({
           {item(twoFactor ? 'disable2fa' : 'enable2fa', ShieldCheck, twoFactor ? 'فعال' : 'خاموش')}
           {item('revoke', MonitorOff)}
           <h3>اطلاعات و پشتیبان‌گیری</h3>
+          <button className="option" onClick={recovery}>
+            <History />
+            <span>سوابق و بازیابی</span>
+            <small>سطل زباله</small>
+            <ChevronLeft />
+          </button>
           {item('download', Download)}
           {picker && item('auto', FolderSync, auto ? 'فعال' : 'خاموش')}
           {item('restore', FileUp)}
@@ -287,7 +297,10 @@ export function Settings({
           {mode === 'install' ? (
             <InstallGuide busy={busy} />
           ) : mode === 'offline' ? (
-            <OfflineSettings device={device} backup={() => go('download')} />
+            <>
+              {device.comparison && <OfflineComparison local={data} remote={device.comparison} />}
+              <OfflineSettings device={device} backup={() => go('download')} />
+            </>
           ) : mode === 'auto' && auto ? (
             <div className="stack">
               <p>

@@ -65,6 +65,17 @@ function slot(row) {
   )
 }
 
+function rate(r) {
+  return (
+    fields(r, ['date', 'fee'], ['mode', 'size', 'discount']) &&
+    date(r.date) &&
+    fee(r.fee) &&
+    (r.mode === undefined || ['session', 'hour', 'monthly', 'package'].includes(r.mode)) &&
+    (r.discount === undefined || integer(r.discount, 0, 100)) &&
+    (r.mode === 'package' ? [4, 8, 12].includes(r.size) : r.size === undefined)
+  )
+}
+
 function learning(v) {
   return (
     fields(v, ['level', 'notes', 'projects', 'strengths', 'focus', 'topics']) &&
@@ -100,6 +111,7 @@ function student(row) {
         'meeting',
         'birthday',
         'rates',
+        'schedules',
         'skippedSlots',
       ],
     ) &&
@@ -108,9 +120,16 @@ function student(row) {
         row.skippedSlots.every(validSlotKey) &&
         new Set(row.skippedSlots).size === row.skippedSlots.length)) &&
     (row.birthday === undefined || date(row.birthday)) &&
-    (row.rates === undefined ||
-      (Array.isArray(row.rates) &&
-        row.rates.every((r) => fields(r, ['date', 'fee']) && date(r.date) && fee(r.fee)))) &&
+    (row.rates === undefined || (Array.isArray(row.rates) && row.rates.every(rate))) &&
+    (row.schedules === undefined ||
+      (Array.isArray(row.schedules) &&
+        row.schedules.every(
+          (v) =>
+            fields(v, ['date', 'slots']) &&
+            date(v.date) &&
+            Array.isArray(v.slots) &&
+            v.slots.every(slot),
+        ))) &&
     (row.guardian === undefined || text(row.guardian)) &&
     (row.guardianPhone === undefined || text(row.guardianPhone)) &&
     (row.joined === undefined || date(row.joined)) &&
@@ -134,9 +153,10 @@ function lesson(row) {
     fields(
       row,
       ['id', 'studentId', 'date', 'time', 'minutes', 'status', 'fee', 'topic', 'homework'],
-      ['completed', 'online', 'meeting'],
+      ['completed', 'online', 'meeting', 'plan'],
     ) &&
     format(row) &&
+    (row.plan === undefined || (rate(row.plan) && ['monthly', 'package'].includes(row.plan.mode))) &&
     (row.completed === undefined || typeof row.completed === 'boolean') &&
     date(row.date) &&
     time(row.time) &&
@@ -150,7 +170,14 @@ function lesson(row) {
 
 function payment(row) {
   return (
-    fields(row, ['id', 'studentId', 'date', 'amount', 'lessonId', 'note']) &&
+    fields(
+      row,
+      ['id', 'studentId', 'date', 'amount', 'lessonId', 'note'],
+      ['method', 'reference', 'refundOf'],
+    ) &&
+    (row.method === undefined || ['cash', 'card', 'transfer', 'online', 'other'].includes(row.method)) &&
+    (row.reference === undefined || text(row.reference, 100)) &&
+    (row.refundOf === undefined || (id(row.refundOf) && row.lessonId === null)) &&
     date(row.date) &&
     fee(row.amount) &&
     row.amount > 0 &&
@@ -176,11 +203,26 @@ export function validData(data) {
   if (!collection(data.lessons, (row) => lesson(row) && owners.has(row.studentId))) return false
   const recorded = new Map(data.lessons.map((row) => [row.id, row.studentId]))
   // Future recurring classes may not have a persisted record yet.
-  return collection(
-    data.payments,
-    (row) =>
-      payment(row) &&
-      owners.has(row.studentId) &&
-      (!recorded.has(row.lessonId) || recorded.get(row.lessonId) === row.studentId),
+  if (
+    !collection(
+      data.payments,
+      (row) =>
+        payment(row) &&
+        owners.has(row.studentId) &&
+        (!recorded.has(row.lessonId) || recorded.get(row.lessonId) === row.studentId),
+    )
   )
+    return false
+  const index = new Map(data.payments.map((p) => [p.id, p]))
+  const totals = new Map()
+  for (const p of data.payments) {
+    if (!p.refundOf) continue
+    const original = index.get(p.refundOf)
+    if (!original || original.refundOf || original.studentId !== p.studentId || original.date > p.date)
+      return false
+    const amount = (totals.get(original.id) ?? 0) + p.amount
+    if (amount > original.amount) return false
+    totals.set(original.id, amount)
+  }
+  return true
 }

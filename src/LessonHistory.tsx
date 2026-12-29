@@ -95,6 +95,7 @@ export function LessonHistory({ student, ledger, planned, date, time, edit, pay,
               <span>
                 <b>{fullDate(l.date)}</b>
                 <small>{range(l)}</small>
+                {l.plan && <small>{ledger.bill.label(l)}</small>}
                 {l.topic && <small>{l.topic}</small>}
                 {l.homework && (
                   <small>
@@ -113,7 +114,11 @@ export function LessonHistory({ student, ledger, planned, date, time, edit, pay,
                 )}
                 {l.status === 'held' && (
                   <small className={due ? 'debt' : 'success'}>
-                    {due ? money(due) + ' مانده' : 'تسویه شده'}
+                    {due
+                      ? money(due) + ' مانده'
+                      : ledger.bill.owner(l).id !== l.id
+                        ? 'تحت پوشش طرح'
+                        : 'تسویه شده'}
                   </small>
                 )}
                 {l.status === 'planned' && ledger.paid.has(l.id) && (

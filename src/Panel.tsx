@@ -27,6 +27,11 @@ import { addDays, fa, fullDate, money, nowTime, range, relative, shortDate, toda
 import { account, removeStudent, replace, schedule, slotId, statusLabel } from './domain'
 import { finished, LessonHistory } from './LessonHistory'
 import { DeletePayment, PaymentHistory } from './PaymentHistory'
+import { slotsOn, rateOn } from './terms'
+import { PendingLessons } from './PendingLessons'
+import { RecoveryCenter } from './RecoveryCenter'
+import { Today } from './Today'
+import { receiptNumber } from './receipt-number'
 import { hasNewLessonCollision } from '../server/validate.mjs'
 import { duplicateLessons, previewLessonMerge } from './lesson-duplicates'
 import { Calendar } from './Calendar'
@@ -43,11 +48,12 @@ const normalize = (v: string) =>
     .toLowerCase()
     .replace(/ي/g, 'ی')
     .replace(/ك/g, 'ک')
-    .replace(/[\s\u200c-]/g, '')
-import { StudentForm } from './StudentForm'
+    .replace(/[٬,،\s\u200c-]/g, '')
+import { StudentForm, priceSummary } from './StudentForm'
 import { StudentAccess } from './StudentAccess'
 import { CourseManager } from './CourseManager'
-import { DeleteLesson, LessonForm, PaymentForm } from './Forms'
+import { DeleteLesson, LessonForm, PaymentForm, RefundForm } from './Forms'
+import { Receipt } from './Receipt'
 import { Person, Card, Modal, Empty } from './UI'
 
 const nav = [
@@ -65,6 +71,7 @@ type Dialog =
   | { kind: 'student'; s?: Student }
   | { kind: 'payment'; s?: Student; p?: Payment; target?: Lesson }
   | { kind: 'deletePayment'; s: Student; p: Payment }
+  | { kind: 'receipt' | 'refund'; s: Student; p: Payment }
   | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string; quick?: boolean }
   | { kind: 'deleteLesson'; s: Student; l: Lesson }
   | { kind: 'duplicate'; s: Student; slot: string }
@@ -98,7 +105,7 @@ export default function Panel({
   })
   const [profile, setProfile] = useState('')
   const [query, setQuery] = useState('')
-  const [settings, setSettings] = useState<boolean | 'offline'>(false)
+  const [settings, setSettings] = useState<boolean | 'offline' | 'vault'>(false)
   const [quick, setQuick] = useState<string>()
   const backup = useAutoBackup(data)
   useEffect(() => {
@@ -112,10 +119,13 @@ export default function Panel({
     return () => window.removeEventListener('keydown', key)
   }, [])
   const [tab, setTab] = useState(0)
-  const [allPending, setAllPending] = useState(false)
   const [modal, open] = useState<Dialog>()
   const [undo, setUndo] = useState<Data>()
   const [notice, notify] = useState('')
+  useEffect(() => {
+    setUndo(undefined)
+    notify('')
+  }, [device.syncEpoch])
   const [, tick] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => tick((t) => t + 1), 30000)
@@ -139,10 +149,22 @@ export default function Panel({
   const debts = active.filter((s) => ledger(s).debt).sort((a, b) => ledger(b).debt - ledger(a).debt)
   const date = today()
   const time = nowTime()
-  const planned = useMemo(
-    () => schedule(data, addDays(date, -7), addDays(date, 35)).filter((l) => l.status === 'planned'),
-    [data, date],
-  )
+  const planned = useMemo(() => {
+    let start = date
+    for (const s of data.students) {
+      if (!s.archived && (s.slots.length || s.schedules?.length) && s.start < start) start = s.start
+    }
+    const earlier = data.lessons.filter(
+      (l) =>
+        l.date < start &&
+        l.status === 'planned' &&
+        data.students.some((s) => !s.archived && s.id === l.studentId),
+    )
+    return [
+      ...earlier.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
+      ...schedule(data, start, addDays(date, 35)).filter((l) => l.status === 'planned'),
+    ]
+  }, [data, date])
   useEffect(() => {
     void remind(planned).catch(() => {})
   }, [time, planned])
@@ -261,7 +283,7 @@ export default function Panel({
       <button key={l.id} className="row" onClick={() => lesson(l)}>
         <Person
           s={people.get(l.studentId)!}
-          sub={ready ? relative(l.date) + ' · ' + range(l) : undefined}
+          sub={ready ? (l.date === date ? 'امروز' : fullDate(l.date)) + ' · ' + range(l) : undefined}
         />
         {ready ? (
           <span className="lesson-ready">
@@ -315,17 +337,35 @@ export default function Panel({
           </div>
           <img src="/classroom.webp" alt="" />
         </section>
+        <Today
+          data={data}
+          accounts={accounts}
+          date={date}
+          time={time}
+          planned={planned}
+          people={people}
+          debts={debts}
+          busy={busy}
+          edit={lesson}
+          pay={(s, p) => open({ kind: 'payment', s, p })}
+          complete={(l) =>
+            commit(
+              {
+                ...data,
+                lessons: data.lessons.map((row) =>
+                  row.id === l.id ? { ...row, completed: true } : row,
+                ),
+              },
+              'تکلیف انجام شد',
+            )
+          }
+        />
         {birthdays.length > 0 && (
           <div className="birthday">امروز تولد {birthdays.map((s) => s.name).join(' و ')} است.</div>
         )}
         {pending.length > 0 && (
           <Card title="در انتظار ثبت نتیجه" icon={<CalendarCheck />}>
-            {pending.slice(0, allPending ? pending.length : count).map(agenda)}
-            {pending.length > count && (
-              <button type="button" className="link" onClick={() => setAllPending(!allPending)}>
-                {allPending ? 'نمایش کمتر' : 'نمایش همه (' + fa(pending.length) + ')'}
-              </button>
-            )}
+            <PendingLessons lessons={pending} people={people} date={date} count={count} row={agenda} />
           </Card>
         )}
         <div className="columns">
@@ -397,6 +437,7 @@ export default function Panel({
         profile={student}
         pay={(target) => open({ kind: 'payment', s: student, target })}
         edit={(p) => open({ kind: 'payment', s: people.get(p.studentId), p })}
+        receipt={(p) => open({ kind: 'receipt', s: people.get(p.studentId)!, p })}
         remove={(p) => open({ kind: 'deletePayment', s: people.get(p.studentId)!, p })}
       />
     )
@@ -457,6 +498,7 @@ export default function Panel({
       ? current.jy - birth.jy - Number(current.jm * 100 + current.jd < birth.jm * 100 + birth.jd)
       : s.age
     const studentPlan = planned.filter((l) => l.studentId === s.id)
+    const pack = a.bill.currentPackage(s, date)
     const removeLesson = (l: Lesson) => open({ kind: 'deleteLesson', s, l })
     return (
       <>
@@ -522,6 +564,19 @@ export default function Panel({
               اعتبار و پیش‌پرداخت<b>{money(a.credit + a.prepaid)}</b>
             </span>
           </div>
+          {pack && (
+            <div className="pack-summary">
+              <span>
+                بستهٔ {fa(pack.sequence)} · {fa(pack.used)} از {fa(pack.size)} جلسه
+              </span>
+              <progress aria-label="جلسات استفاده‌شده" value={pack.used} max={pack.size} />
+              <b>
+                {pack.left
+                  ? fa(pack.left) + ' جلسه باقی‌مانده'
+                  : 'بسته تمام شد؛ جلسهٔ بعد شروع بستهٔ جدید است'}
+              </b>
+            </div>
+          )}
         </section>
         <section className="card">
           {tabs(['جلسات', 'پرداخت‌ها', 'آموزش', 'مشخصات'])}
@@ -609,7 +664,7 @@ export default function Panel({
                 مبحث آموزشی<b>{s.subject}</b>
               </span>
               <span>
-                شهریه هر جلسه<b>{money(s.fee)}</b>
+                تعرفهٔ فعلی<b>{priceSummary(rateOn(s, date))}</b>
               </span>
               {s.birthday && (
                 <span>
@@ -622,12 +677,12 @@ export default function Panel({
                   {s.rates.map((r, i) => (
                     <span key={i}>
                       {fullDate(r.date)}
-                      <b>{money(r.fee)}</b>
+                      <b>{priceSummary(r)}</b>
                     </span>
                   ))}
                 </details>
               )}
-              {s.slots.map((t) => (
+              {slotsOn(s, date).map((t) => (
                 <span key={t.day + t.time}>
                   {days[t.day]}
                   <b>{range(t)}</b>
@@ -663,8 +718,6 @@ export default function Panel({
           student={s}
           busy={busy}
           onSave={(row) => {
-            if (s && JSON.stringify(s.slots) !== JSON.stringify(row.slots) && row.start < date)
-              row.start = date
             void commit(
               { ...data, students: replace(data.students, row) },
               s ? 'تغییرات ذخیره شد' : 'دانش‌آموز اضافه شد',
@@ -792,14 +845,30 @@ export default function Panel({
           remove={(l) => open({ kind: 'deleteLesson', s, l })}
         />,
       )
+    if (m.kind === 'receipt')
+      return <Receipt payment={m.p} student={s} ledger={ledger(s)} close={close} />
+    if (m.kind === 'refund' || (m.kind === 'payment' && m.p?.refundOf)) {
+      const editing = m.kind === 'payment' ? m.p : undefined
+      const original = editing ? data.payments.find((p) => p.id === editing.refundOf) : m.p
+      if (!original) return wrap('بازپرداخت', <p>رسید اصلی پیدا نشد.</p>)
+      return wrap(
+        editing ? 'ویرایش بازپرداخت' : 'ثبت بازپرداخت',
+        <RefundForm
+          {...props}
+          original={original}
+          editing={editing}
+          remove={(p) => open({ kind: 'deletePayment', s, p })}
+        />,
+      )
+    }
     if (m.kind === 'deletePayment')
       return wrap(
-        'حذف پرداخت',
+        m.p.refundOf ? 'حذف بازپرداخت' : 'حذف پرداخت',
         <DeletePayment
           {...props}
           payment={m.p}
           cancel={close}
-          save={(next) => commit(next, 'پرداخت حذف شد', true)}
+          save={(next) => commit(next, m.p.refundOf ? 'بازپرداخت حذف شد' : 'پرداخت حذف شد', true)}
         />,
       )
     if (m.kind === 'payment')
@@ -809,6 +878,7 @@ export default function Panel({
           {...props}
           payment={m.p}
           forLesson={m.target}
+          refund={(p) => open({ kind: 'refund', s, p })}
           remove={(p) => open({ kind: 'deletePayment', s, p })}
         />,
       )
@@ -942,35 +1012,61 @@ export default function Panel({
           students()
         )}
       </main>
-      {settings && (
-        <Settings
-          device={device}
-          startOffline={settings === 'offline'}
+      {settings === 'vault' ? (
+        <RecoveryCenter
+          key={revision}
           data={data}
-          secure={secure}
-          twoFactor={twoFactor}
-          error={error}
-          clear={clear}
+          revision={revision}
           busy={busy}
+          error={error}
+          blocked={!!(device.disconnected || device.fault || device.copy?.pending)}
+          back={() => {
+            clear()
+            setSettings(true)
+          }}
           close={() => {
             clear()
             setSettings(false)
           }}
-          auto={backup.auto}
-          setAuto={backup.setAuto}
-          success={(msg, restored) => {
-            setUndo(undefined)
-            setSettings(false)
-            if (restored) go(0)
-            notify(msg)
+          save={async (next) => {
+            if (await commit(next, 'بازیابی انجام شد', true)) setSettings(false)
           }}
         />
+      ) : (
+        settings && (
+          <Settings
+            recovery={() => {
+              clear()
+              setSettings('vault')
+            }}
+            device={device}
+            startOffline={settings === 'offline'}
+            data={data}
+            secure={secure}
+            twoFactor={twoFactor}
+            error={error}
+            clear={clear}
+            busy={busy}
+            close={() => {
+              clear()
+              setSettings(false)
+            }}
+            auto={backup.auto}
+            setAuto={backup.setAuto}
+            success={(msg, restored) => {
+              setUndo(undefined)
+              setSettings(false)
+              if (restored) go(0)
+              notify(msg)
+            }}
+          />
+        )
       )}
       {quick !== undefined && (
         <Modal title="جست‌وجوی سریع" error="" busy={false} close={() => setQuick(undefined)}>
           <input
             aria-label="جست‌وجوی سریع"
-            placeholder="نام، شماره، مبحث یا تکلیف"
+            placeholder="نام، تاریخ، مبحث، تکلیف، مبلغ یا شمارهٔ رسید"
             autoFocus
             data-search="true"
             value={quick}
@@ -992,7 +1088,18 @@ export default function Panel({
             ))}
           {normalize(quick) &&
             data.lessons
-              .filter((l) => normalize(l.topic + ' ' + l.homework).includes(normalize(quick)))
+              .filter((l) =>
+                normalize(
+                  [
+                    l.topic,
+                    l.homework,
+                    l.date,
+                    fullDate(l.date),
+                    l.time,
+                    people.get(l.studentId)?.name,
+                  ].join(' '),
+                ).includes(normalize(quick)),
+              )
               .slice(-6)
               .reverse()
               .map((l) => {
@@ -1007,8 +1114,43 @@ export default function Panel({
                       else lesson(l)
                     }}
                   >
-                    <Person s={s} sub={fullDate(l.date)} />
+                    <Person s={s} sub={'جلسه · ' + fullDate(l.date) + ' · ' + fa(l.time)} />
                     <small>{(l.topic || l.homework).slice(0, 40)}</small>
+                  </button>
+                )
+              })}
+          {normalize(quick) &&
+            data.payments
+              .slice()
+              .reverse()
+              .filter((p) =>
+                normalize(
+                  [
+                    people.get(p.studentId)?.name,
+                    p.amount,
+                    p.note,
+                    p.reference,
+                    p.date,
+                    fullDate(p.date),
+                    receiptNumber(p.id),
+                  ].join(' '),
+                ).includes(normalize(quick)),
+              )
+              .slice(0, 8)
+              .map((p) => {
+                const s = people.get(p.studentId)!
+                return (
+                  <button
+                    className="row balance-row"
+                    key={p.id}
+                    onClick={() => {
+                      setQuick(undefined)
+                      if (s.archived) visit(s)
+                      else open({ kind: 'payment', s, p })
+                    }}
+                  >
+                    <Person s={s} sub={(p.refundOf ? 'بازپرداخت · ' : 'پرداخت · ') + fullDate(p.date)} />
+                    <b>{money(p.amount)}</b>
                   </button>
                 )
               })}

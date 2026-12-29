@@ -1,4 +1,11 @@
 export type Slot = { day: number; time: string; minutes: number }
+export type Rate = {
+  date: string
+  fee: number
+  mode?: 'session' | 'hour' | 'monthly' | 'package'
+  discount?: number
+  size?: 4 | 8 | 12
+}
 export type Learning = {
   level: string
   notes: string
@@ -9,7 +16,8 @@ export type Learning = {
 }
 export type Student = {
   birthday?: string
-  rates?: { date: string; fee: number }[]
+  rates?: Rate[]
+  schedules?: { date: string; slots: Slot[] }[]
   guardian?: string
   guardianPhone?: string
   joined?: string
@@ -29,6 +37,7 @@ export type Student = {
   archived: boolean
 }
 export type Lesson = {
+  plan?: Rate
   id: string
   studentId: string
   date: string
@@ -43,6 +52,9 @@ export type Lesson = {
   meeting?: string
 }
 export type Payment = {
+  method?: 'cash' | 'card' | 'transfer' | 'online' | 'other'
+  reference?: string
+  refundOf?: string
   id: string
   studentId: string
   date: string

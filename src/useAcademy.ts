@@ -10,8 +10,8 @@ import {
   type LocalCopy,
   type OfflineSnapshot as Snapshot,
 } from './offline-store'
-import { reconciliation } from './reconcile'
-import { mergeSave } from './merge-save'
+import { pendingResolution, reconciliation } from './reconcile'
+import { mergeOffline, mergeSave } from './merge-save'
 import { usePwa } from './install'
 import type { SecurityAction } from './Settings'
 import type { Data } from './model'
@@ -95,6 +95,8 @@ export function useAcademy() {
   const [freshLogin, setFreshLogin] = useState(false)
   const [factor, setFactor] = useState(false)
   const [fault, setFault] = useState<Fault>('')
+  const [comparison, setComparison] = useState<Snapshot>()
+  const [syncEpoch, setSyncEpoch] = useState(0)
   const [busy, setBusy] = useState(false)
   const [storageFailed, setStorageFailed] = useState(false)
   const pending = useRef(false)
@@ -128,6 +130,7 @@ export function useAcademy() {
 
   function fail(e: unknown) {
     if (e === 401) {
+      setComparison(undefined)
       setState(null)
       setFreshLogin(false)
       setKey(undefined)
@@ -165,6 +168,7 @@ export function useAcademy() {
   // The server write has completed. Never ask the teacher to repeat a payment
   // if only the local acknowledgement failed.
   async function accepted(next: Snapshot, secret = key, previous = copy) {
+    setComparison(undefined)
     setState(next)
     setFault('')
     if (!secret) return
@@ -184,15 +188,34 @@ export function useAcademy() {
     previous: LocalCopy | undefined,
     opening = false,
   ) {
-    const decision = reconciliation(local, remote, !!previous?.pending)
-    if (decision === 'conflict' || (decision === 'download' && !opening)) {
-      setState(local)
-      setFault(decision === 'conflict' ? 'conflict' : 'stale')
+    if (previous?.pending) {
+      const merged = pendingResolution(local, remote)
+      if ((await readCopy())?.id !== previous.id) throw new OfflineConflict()
+      if (merged === 'conflict') {
+        setState(local)
+        setComparison(remote)
+        setFault('conflict')
+        return
+      }
+      if (merged !== 'applied') {
+        try {
+          remote = await request({ action: 'save', data: merged, revision: remote.revision })
+        } catch (e) {
+          // Don't retry a racing write. Preserve the encrypted draft until
+          // the teacher can inspect the new revision or retry explicitly.
+          if (e === 409) setComparison(await session())
+          throw e
+        }
+      }
+      if (JSON.stringify(local.data) !== JSON.stringify(remote.data)) setSyncEpoch((v) => v + 1)
+      await accepted(remote, secret, previous)
       return
     }
-    if (decision === 'upload') {
-      if (!previous || (await readCopy())?.id !== previous.id) throw new OfflineConflict()
-      remote = await request({ action: 'save', data: local.data, revision: local.revision })
+    const decision = reconciliation(local, remote, false)
+    if (decision === 'download' && !opening) {
+      setState(local)
+      setFault('stale')
+      return
     }
     if (decision === 'current' && local.revision === remote.revision) {
       setState(local)
@@ -221,6 +244,7 @@ export function useAcademy() {
       if (
         navigator.onLine &&
         document.visibilityState === 'visible' &&
+        !document.querySelector('dialog[open] form') &&
         (fault === 'offline' || (!fault && copy?.pending && key))
       )
         void resume.current()
@@ -243,7 +267,12 @@ export function useAcademy() {
     let timer: number
     let stopped = false
     async function probe() {
-      if (document.visibilityState === 'visible' && !pending.current) await resume.current()
+      if (
+        document.visibilityState === 'visible' &&
+        !pending.current &&
+        !document.querySelector('dialog[open] form')
+      )
+        await resume.current()
       if (stopped) return
       delay = Math.min(delay * 2, 60000)
       timer = window.setTimeout(probe, delay)
@@ -304,12 +333,17 @@ export function useAcademy() {
       if (copy) await deleteCopy(copy.id)
       setKey(undefined)
       setCopy(undefined)
+      setComparison(undefined)
       if (locked) location.reload()
     })
   }
   function adoptServer() {
     return run(async () => {
       const current = await session()
+      if (comparison && JSON.stringify(current.data) !== JSON.stringify(comparison.data)) {
+        setComparison(current)
+        throw new Error('اطلاعات سرور دوباره تغییر کرده است. تفاوت‌ها را پیش از تأیید بررسی کنید.')
+      }
       if (key && copy) await cache(current, key, copy)
       location.reload()
     })
@@ -321,6 +355,11 @@ export function useAcademy() {
       // Check before queueing an offline copy, which also updates the visible ledger.
       if (hasNewLessonCollision(state.data.lessons, data.lessons)) throw 422
       const canMerge = !options.strict && !copy?.pending
+      const staged: Snapshot = {
+        ...state,
+        data,
+        syncBase: options.strict ? undefined : copy?.pending ? state.syncBase : state.data,
+      }
       let local: LocalCopy | undefined
       async function queue(snapshot: Snapshot, secret: BackupKey, previous: LocalCopy) {
         local = await writeCopy(snapshot, secret, true, previous.id)
@@ -339,16 +378,23 @@ export function useAcademy() {
           if (local && (await readCopy())?.id !== local.id) throw new OfflineConflict()
           const merged = canMerge
             ? mergeSave(base.data, draft, fresh.data)
-            : JSON.stringify(draft) === JSON.stringify(fresh.data)
-              ? 'applied'
-              : 'conflict'
+            : staged.syncBase
+              ? mergeOffline(staged.syncBase, draft, fresh.data)
+              : JSON.stringify(draft) === JSON.stringify(fresh.data)
+                ? 'applied'
+                : 'conflict'
           if (merged === 'applied') {
             options.onRebase?.()
             return fresh
           }
-          if (uncertain || !retry || merged === 'conflict') throw e
-          if (key && local) await queue({ ...fresh, data: merged }, key, local)
-          options.onRebase?.(fresh.data)
+          if (uncertain || !retry || merged === 'conflict') {
+            if (e === 409 && local) setComparison(fresh)
+            throw e
+          }
+          if (key && local) await queue({ ...fresh, data: merged, syncBase: fresh.data }, key, local)
+          // A combined draft may contain several earlier offline operations.
+          // Undoing the last form must not silently roll those back as well.
+          options.onRebase?.(canMerge ? fresh.data : undefined)
           return upload(fresh, merged, false)
         }
       }
@@ -357,7 +403,7 @@ export function useAcademy() {
         await accepted(await upload(state, data))
         return
       }
-      await queue({ ...state, data }, key, copy)
+      await queue(staged, key, copy)
       if (disconnected) return
       try {
         const next = await upload(state, data)
@@ -386,6 +432,7 @@ export function useAcademy() {
     return run(async () => {
       if (!preserve && copy) await deleteCopy(copy.id)
       setState(null)
+      setComparison(undefined)
       setKey(undefined)
       setFreshLogin(false)
       if (!preserve) setCopy(undefined)
@@ -415,6 +462,8 @@ export function useAcademy() {
       busy,
       fault,
       disconnected,
+      syncEpoch,
+      comparison: fault === 'conflict' && key ? comparison?.data : undefined,
       enable,
       disable,
       retry,

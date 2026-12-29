@@ -1,5 +1,6 @@
 import { authorize, beginAttempt, sessionCookie, sessionVersion } from '../server/auth.mjs'
-import { readData, saveData, publicRevision } from '../server/storage.mjs'
+import { readData, saveData, publicRevision, readRecovery, saveRecords } from '../server/storage.mjs'
+import { vaultPage } from '../server/vault.mjs'
 import { courseRequest, studentCatalogKey } from '../server/courses.mjs'
 import { hasNewLessonCollision, sameRevision, validData } from '../server/validate.mjs'
 import {
@@ -117,7 +118,8 @@ export default async function handler(req, res) {
     const login = action === 'login'
     const version = sessionVersion(req)
     if (!login && !version) return send(401, 'unauthorized')
-    const attempt = body && action !== 'save' && action !== 'studentAccess' ? beginAttempt(req) : null
+    const attempt =
+      body && !['save', 'studentAccess', 'vault'].includes(action) ? beginAttempt(req) : null
     if (attempt?.retry) {
       res.setHeader('Retry-After', attempt.retry)
       return send(429, 'rate_limit')
@@ -134,6 +136,10 @@ export default async function handler(req, res) {
     }
     if (action === 'save' && hasNewLessonCollision(state.data.lessons, body.data.lessons))
       return send(422, 'duplicate_lesson')
+    if (action === 'vault') {
+      const vault = await readRecovery(state)
+      return vault ? vaultPage(vault, body, send) : send(409, 'conflict')
+    }
     if (action === 'studentAccess') {
       const { studentId, operation } = body
       if (!state.data.students.some((s) => s.id === studentId && !s.archived))
@@ -149,11 +155,17 @@ export default async function handler(req, res) {
       if (issued) next.push(issued.grant)
       // Access changes don't invalidate open teacher forms. Conditional storage
       // writes still compare the latest physical revision, including access changes.
-      const updated = await saveData(state.data, state.revision, state.auth, {
-        ...state.portal,
-        grants: next,
-        revision: publicRevision(state),
-      })
+      const updated = await saveData(
+        state.data,
+        state.revision,
+        state.auth,
+        {
+          ...state.portal,
+          grants: next,
+          revision: publicRevision(state),
+        },
+        state.vault,
+      )
       if (!updated) return send(409, 'conflict')
       return send(200, {
         enabled: !!issued,
@@ -176,7 +188,9 @@ export default async function handler(req, res) {
       else if (auth) delete auth.viewRevision
       const data = hasData ? body.data : state.data
       const portal = retainedAccess(state.portal, data, action === 'restore')
-      state = await saveData(data, state.revision, auth, portal)
+      state = hasData
+        ? await saveRecords(state, data, auth, portal, action === 'restore')
+        : await saveData(data, state.revision, auth, portal, state.vault)
       if (!state) return send(409, 'conflict')
     }
     if (login || result.auth) res.setHeader('Set-Cookie', sessionCookie(false, state.auth))

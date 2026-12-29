@@ -272,6 +272,7 @@ function Dashboard({
     time = nowTime()
   const end = addDays(date, 55)
   const ledger = account(data, student.id)
+  const pack = ledger.bill.currentPackage(student, date)
   const upcoming = [...schedule(data, date, end), ...ledger.lessons.filter((l) => l.date > end)].filter(
     (l) => future(l, date, time),
   )
@@ -515,6 +516,7 @@ function Dashboard({
             {metric('مجموع پرداخت‌ها', money(ledger.total))}
             {metric('اعتبار آزاد', money(ledger.credit))}
             {metric('پیش‌پرداخت کلاس‌های آینده', money(ledger.prepaid))}
+            {pack && metric('ماندهٔ بستهٔ ' + fa(pack.size) + ' جلسه‌ای', fa(pack.left) + ' جلسه')}
           </Card>
           <Card title="جلسات تسویه‌نشده" icon={<CalendarDays />}>
             {rows(
@@ -538,12 +540,15 @@ function Dashboard({
             [...ledger.payments].reverse(),
             (p) => {
               const parts = ledger.allocated.get(p.id) ?? []
-              const credit = p.amount - parts.reduce((n, v) => n + v.amount, 0)
+              const credit = ledger.net(p) - parts.reduce((n, v) => n + v.amount, 0)
               return (
                 <details key={p.id} className="sp-receipt">
                   <summary>
-                    <span>{fullDate(p.date)}</span>
-                    <b>{money(p.amount)}</b>
+                    <span>
+                      {p.refundOf ? 'بازپرداخت · ' : ''}
+                      {fullDate(p.date)}
+                    </span>
+                    <b>{money(p.refundOf ? -p.amount : p.amount)}</b>
                     <ChevronLeft />
                   </summary>
                   {parts.map(({ lesson, amount }) => (
@@ -556,6 +561,14 @@ function Dashboard({
                       <ChevronLeft />
                     </button>
                   ))}
+                  {ledger.refunded.has(p.id) && (
+                    <small>برگشتی · {money(ledger.refunded.get(p.id)!)}</small>
+                  )}
+                  {p.refundOf && (
+                    <small>
+                      بابت پرداخت {fullDate(ledger.payments.find((r) => r.id === p.refundOf)!.date)}
+                    </small>
+                  )}
                   {credit > 0 && <small>اعتبار برای جلسات بعدی · {money(credit)}</small>}
                 </details>
               )
@@ -669,7 +682,8 @@ function Dashboard({
             {metric('مدت جلسه', fa(detail.minutes) + ' دقیقه')}
             {(detail.status === 'held' || detail.status === 'planned') && (
               <>
-                {metric('هزینه جلسه', money(detail.fee))}
+                {detail.plan && <small>{ledger.bill.label(detail)}</small>}
+                {metric('هزینه جلسه', money(ledger.bill.charge(detail)))}
                 {metric('پرداخت شده', money(ledger.paid.get(detail.id) ?? 0))}
                 {detail.status === 'held' && metric('مانده', money(ledger.due(detail)))}
               </>

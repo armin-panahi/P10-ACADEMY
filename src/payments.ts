@@ -4,18 +4,32 @@ import { addDays } from './dates.ts'
 import { duplicateLessons } from './lesson-duplicates.ts'
 
 export type Ledger = ReturnType<typeof account>
+export const methods = {
+  cash: 'نقدی',
+  card: 'کارت',
+  transfer: 'انتقال بانکی',
+  online: 'آنلاین',
+  other: 'سایر',
+}
 
 // The requested lesson and where the money actually went can differ, e.g.
 // after cancellation, tuition changes or an earlier automatic payment.
 export function receiptDetails(ledger: Ledger, payment: Payment) {
   const parts = ledger.allocated.get(payment.id) ?? []
-  const credit = payment.amount - parts.reduce((sum, part) => sum + part.amount, 0)
+  const credit = ledger.net(payment) - parts.reduce((sum, part) => sum + part.amount, 0)
   const original =
     payment.lessonId && !parts.some((part) => part.lesson.id === payment.lessonId)
       ? payment.lessonId
       : null
   const source = original ? ledger.byId.get(original) : undefined
-  return { payment, parts, credit, source, missing: !!original && !source }
+  return {
+    payment,
+    parts,
+    credit,
+    source,
+    missing: !!original && !source,
+    refunded: ledger.refunded.get(payment.id) ?? 0,
+  }
 }
 
 export function removePayment(data: Data, payment: Payment): Data {
@@ -49,12 +63,15 @@ export function paymentChoices(data: Data, student: Student, date: string, editi
   const reserved = new Map<string, number>()
   if (editing) {
     for (const p of current.payments) {
-      if (p.id !== editing.id && p.lessonId)
-        reserved.set(p.lessonId, (reserved.get(p.lessonId) ?? 0) + p.amount)
+      const target = p.lessonId && current.byId.get(p.lessonId)
+      if (p.id !== editing.id && target) {
+        const key = current.bill.owner(target).id
+        reserved.set(key, (reserved.get(key) ?? 0) + current.net(p))
+      }
     }
   }
   const available = (l: Lesson) =>
-    editing ? Math.max(0, l.fee - (reserved.get(l.id) ?? 0)) : current.due(l)
+    editing ? Math.max(0, current.bill.charge(l) - (reserved.get(l.id) ?? 0)) : current.due(l)
   const needsReview = duplicateLessons(current.lessons).length > 0
   const upcoming = schedule(
     { students: [student], lessons: current.lessons, payments: [] },

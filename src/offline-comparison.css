@@ -1,0 +1,29 @@
+.offline-compare {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: 14px;
+  margin-bottom: 12px;
+  line-height: 1.8;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.offline-compare summary {
+  padding-block: 10px;
+  min-height: 44px;
+}
+.offline-compare > div {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+.offline-compare section {
+  margin-top: 8px;
+}
+.offline-compare section span {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 8px;
+}
+.offline-compare section b {
+  font-size: 14px;
+  color: var(--muted);
+}

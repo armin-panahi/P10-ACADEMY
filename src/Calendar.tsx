@@ -16,7 +16,8 @@ import {
   visibleDates,
   type View,
 } from './calendar-helpers'
-import { fa, fullDate, range, relative, shortDate, today } from './dates'
+import { fa, fullDate, money, range, relative, shortDate, today } from './dates'
+import { feeOn, planOn } from './terms'
 import { replace, schedule, statusLabel } from './domain'
 import { Modal, Person } from './UI'
 import type { Data, Lesson } from './model'
@@ -103,7 +104,12 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
       onDrop(event: DragEvent) {
         event.preventDefault()
         if (!busy && dragged?.status === 'planned' && dragged.date !== date) {
-          setMoving({ ...dragged, date })
+          const student = people.get(dragged.studentId)!
+          const moved = { ...dragged, date, fee: feeOn(student, date, dragged.minutes) }
+          const plan = planOn(student, date)
+          if (plan) moved.plan = plan
+          else delete moved.plan
+          setMoving(moved)
         }
         stopDrag()
       },
@@ -297,7 +303,10 @@ export function Calendar({ data, onLesson, onNew, save, busy, error, clear }: Pr
               کلاس {people.get(moving.studentId)?.name} به {fullDate(moving.date)}، ساعت {range(moving)}{' '}
               منتقل شود؟
             </p>
-            <small>برنامه هفتگی تغییری نمی‌کند.</small>
+            <small>
+              برنامه هفتگی تغییری نمی‌کند. تعرفهٔ تاریخ مقصد · {money(moving.fee)}
+              {moving.plan?.mode === 'package' ? ' برای کل بسته' : moving.plan ? ' برای کل ماه' : ''}
+            </small>
             {occupied ? (
               <p role="alert">
                 برای این دانش‌آموز در ساعت مقصد یک کلاس وجود دارد. زمان دیگری انتخاب کنید.

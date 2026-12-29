@@ -8,8 +8,44 @@ import { PaymentImpact, ReceiptBreakdown } from './PaymentHistory'
 import { blocksTime, conflicts } from './calendar-helpers'
 import { duplicateLessons } from './lesson-duplicates'
 import { DateField } from './DateField'
+import { feeOn, planOn, slotsOn, rateOn } from './terms'
+import { receiptNumber } from './receipt-number'
+import { methods } from './payments'
 
 export type Save = (data: Data, message: string) => void
+function paymentInfo(form: HTMLFormElement) {
+  const fields = new FormData(form)
+  const method = fields.get('method') as Payment['method']
+  const reference = latin(String(fields.get('reference') ?? '').trim())
+  return { ...(method && { method }), ...(reference && { reference }) }
+}
+function TransferFields({ payment }: { payment?: Payment }) {
+  return (
+    <div className="transfer-fields">
+      <label>
+        روش پرداخت
+        <select name="method" defaultValue={payment?.method ?? ''}>
+          <option value="">انتخاب روش</option>
+          {Object.entries(methods).map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        شماره پیگیری
+        <input
+          name="reference"
+          dir="ltr"
+          maxLength={100}
+          defaultValue={payment?.reference}
+          placeholder="اختیاری"
+        />
+      </label>
+    </div>
+  )
+}
 type Props = { data: Data; student: Student; save: Save; busy: boolean }
 function validNumber(n: number) {
   return Number.isSafeInteger(n) && n >= 0 && n <= 1e12
@@ -50,10 +86,12 @@ export function LessonForm({
   const [draft, set] = useState(() => {
     if (lesson) return quick ? { ...lesson, status: 'held' as const } : lesson
     const date = day ?? today()
-    const slot = s.slots.find((v) => v.day === new Date(date).getUTCDay()) ?? s.slots[0]
+    const slots = slotsOn(s, date)
+    const slot = slots.find((v) => v.day === new Date(date).getUTCDay()) ?? slots[0]
     return newLesson(s, date, slot?.time, slot?.minutes)
   })
-  const [fee, setFee] = useState(draft.fee.toLocaleString('fa-IR'))
+  const saved = lesson && data.lessons.find((l) => l.id === lesson.id)
+  const [customFee, setFee] = useState<string>()
   const [minutes, setMinutes] = useState(fa(draft.minutes))
   const [error, setError] = useState('')
   const [expanded, expand] = useState(!quick)
@@ -68,13 +106,25 @@ export function LessonForm({
   // Bind a fresh form to the weekly occurrence before calculating its balance.
   // A saved record must be opened explicitly so we never overwrite its details.
   const weekly = !lesson && match && !data.lessons.some((row) => row.id === match.id) ? match : undefined
-  const l = { ...draft, id: weekly?.id ?? draft.id, fee: amount(fee), minutes: amount(minutes) }
+  const duration = amount(minutes)
+  const fixed =
+    saved &&
+    saved.date === draft.date &&
+    (saved.minutes === duration || rateOn(s, draft.date).mode !== 'hour')
+  const plan = fixed ? saved.plan : planOn(s, draft.date)
+  const automaticFee = fixed ? saved.fee : feeOn(s, draft.date, duration)
+  const fee = customFee ?? automaticFee.toLocaleString('fa-IR')
+  const l = { ...draft, id: weekly?.id ?? draft.id, fee: amount(fee), minutes: duration }
+  if (plan) l.plan = plan
+  else delete l.plan
   const sameSlot = lesson && blocksTime(lesson) && slotId(lesson) === slotId(l)
   const occupied = !weekly && match && (!lesson || (blocksTime(l) && !sameSlot)) ? match : undefined
   const duplicate = sameSlot && match && blocksTime(l)
   const clashes = conflicts(l, dayRows).filter((row) => row.id !== match?.id)
   const lessons = replace(data.lessons, l)
   const balance = account({ ...data, lessons }, s.id)
+  const charge = balance.bill.charge(l)
+  const covered = balance.bill.owner(l).id !== l.id
   const remaining = balance.due(l)
   const paidNow = paidAmount === undefined ? remaining : amount(paidAmount)
   const update = (patch: Partial<Lesson>) => {
@@ -104,6 +154,7 @@ export function LessonForm({
         return setError('مبلغ پرداختی باید مثبت و حداکثر برابر با ماندهٔ همین جلسه باشد.')
       if (received > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
       payments.push({
+        ...paymentInfo(e.currentTarget as HTMLFormElement),
         id: paymentId,
         studentId: s.id,
         date: received,
@@ -138,7 +189,7 @@ export function LessonForm({
           <div>
             <b>{fullDate(l.date)}</b>
             <small>
-              {range(l)} · {money(l.fee)}
+              {range(l)} · {covered ? 'تحت پوشش طرح' : money(charge)}
             </small>
           </div>
           <button type="button" className="link" onClick={() => expand(true)}>
@@ -166,7 +217,10 @@ export function LessonForm({
                 required
                 maxLength={4}
                 value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
+                onChange={(e) => {
+                  setMinutes(latin(e.target.value).replace(/\D/g, ''))
+                  setPay(false)
+                }}
               />
             </label>
           </div>
@@ -260,7 +314,8 @@ export function LessonForm({
           )}
           {l.status === 'held' || l.status === 'planned' ? (
             <>
-              {expanded && (
+              {l.plan && <small>{balance.bill.label(l)}</small>}
+              {expanded && !covered && (
                 <Toman
                   label="هزینه جلسه"
                   value={fee}
@@ -291,7 +346,7 @@ export function LessonForm({
                   {pay ? (
                     <details className="more-fields">
                       <summary>
-                        تغییر مبلغ یا تاریخ دریافت ·{' '}
+                        تغییر مبلغ یا تاریخ دریافت و ثبت روش پرداخت ·{' '}
                         {received === today() ? 'امروز' : fullDate(received)}
                       </summary>
                       <div className="stack">
@@ -301,6 +356,7 @@ export function LessonForm({
                           set={setPaidAmount}
                         />
                         <DateField label="تاریخ دریافت" value={received} onChange={setReceived} />
+                        <TransferFields />
                         {paidNow < remaining && (
                           <small>{money(remaining - paidNow)} ماندهٔ این جلسه</small>
                         )}
@@ -316,7 +372,11 @@ export function LessonForm({
                 </div>
               ) : (
                 <p className="success">
-                  {l.fee ? 'هزینه این جلسه پرداخت شده است.' : 'این جلسه رایگان است.'}
+                  {covered
+                    ? 'شهریهٔ جداگانه برای این جلسه محاسبه نمی‌شود.'
+                    : l.fee
+                      ? 'هزینه این جلسه پرداخت شده است.'
+                      : 'این جلسه رایگان است.'}
                 </p>
               )}
               {l.status === 'planned' && balance.credit > 0 && (
@@ -371,7 +431,8 @@ export function DeleteLesson({
           </small>
           {blocksTime(lesson) && (
             <small>
-              شهریه {money(lesson.fee)} · پرداختی {money(before.paid.get(lesson.id) ?? 0)}
+              شهریه {money(before.bill.charge(lesson))} · پرداختی{' '}
+              {money(before.paid.get(lesson.id) ?? 0)}
             </small>
           )}
         </div>
@@ -418,8 +479,14 @@ export function PaymentForm({
   forLesson,
   save,
   remove,
+  refund,
   busy,
-}: Props & { payment?: Payment; forLesson?: Lesson; remove: (payment: Payment) => void }) {
+}: Props & {
+  payment?: Payment
+  forLesson?: Lesson
+  remove: (payment: Payment) => void
+  refund: (p: Payment) => void
+}) {
   const [id] = useState(() => p?.id ?? crypto.randomUUID())
   const day = today()
   const choices = useMemo(() => paymentChoices(data, s, day, p), [data, s, day, p])
@@ -429,7 +496,7 @@ export function PaymentForm({
   )
   const selected = options.get(target)
   const defaultValue = (l?: Lesson) =>
-    (l ? available(l) : needsReview ? '' : current.debt || s.fee || '').toLocaleString('fa-IR')
+    (l ? available(l) : needsReview ? '' : current.debt || feeOn(s, day) || '').toLocaleString('fa-IR')
   const [date, setDate] = useState(p?.date ?? day)
   const [value, setValue] = useState(() =>
     p ? p.amount.toLocaleString('fa-IR') : defaultValue(selected),
@@ -449,7 +516,8 @@ export function PaymentForm({
   // Existing automatic receipts can move when an explicit receipt is removed.
   // Never block a note correction or a reduction of an older, larger payment.
   const allowed = selected ? Math.max(available(selected), previous ? p.amount : 0) : 0
-  const tooMuch = selected && blocksTime(selected) && price > allowed
+  const alreadyReturned = current.refunded.get(id) ?? 0
+  const tooMuch = selected && blocksTime(selected) && price - alreadyReturned > allowed
   const draft: Payment = {
     id,
     amount: price,
@@ -458,7 +526,8 @@ export function PaymentForm({
     date,
     note: p?.note ?? '',
   }
-  const next = valid && !tooMuch ? applyPayment(data, draft, selected) : undefined
+  const next =
+    valid && !tooMuch && price >= alreadyReturned ? applyPayment(data, draft, selected) : undefined
   const after = next && account(next, s.id)
   const preview = after && receiptDetails(after, draft)
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -466,6 +535,9 @@ export function PaymentForm({
     if (busy) return
     if (!valid) return setError('مبلغ پرداختی باید عددی مثبت و حداکثر یک تریلیون تومان باشد.')
     if (date > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
+    if (price < alreadyReturned) return setError('مبلغ نمی‌تواند کمتر از بازپرداخت‌های این رسید باشد.')
+    if (current.payments.some((row) => row.refundOf === id && row.date < date))
+      return setError('تاریخ دریافت بعد از تاریخ بازپرداخت است.')
     if (target && !selected && !previous) return setError('جلسه در دسترس نیست. دوباره انتخاب کنید.')
     if (!next || tooMuch)
       return setError(
@@ -475,7 +547,7 @@ export function PaymentForm({
       )
     const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
     save(
-      applyPayment(data, { ...draft, note }, selected),
+      applyPayment(data, { ...draft, note, ...paymentInfo(e.currentTarget) }, selected),
       p ? 'تغییرات پرداخت ذخیره شد' : 'پرداخت ذخیره شد',
     )
   }
@@ -554,6 +626,10 @@ export function PaymentForm({
           setDate(date)
         }}
       />
+      <details className="more-fields payment-more" open={!!(p?.method || p?.reference)}>
+        <summary>روش پرداخت و شماره پیگیری</summary>
+        <TransferFields payment={p} />
+      </details>
       <label>
         یادداشت
         <input maxLength={Math.max(500, p?.note.length ?? 0)} name="note" defaultValue={p?.note} />
@@ -572,9 +648,85 @@ export function PaymentForm({
       <button disabled={busy} className="primary">
         {p ? 'ذخیره تغییرات' : 'ثبت پرداخت'}
       </button>
-      {p && (
+      {p && current.net(p) > 0 && (
+        <button className="secondary" type="button" disabled={busy} onClick={() => refund(p)}>
+          ثبت بازپرداخت
+        </button>
+      )}
+      {p && !alreadyReturned && (
         <button className="link danger" disabled={busy} type="button" onClick={() => remove(p)}>
           <Trash2 /> حذف پرداخت
+        </button>
+      )}
+    </form>
+  )
+}
+
+export function RefundForm({
+  data,
+  student: s,
+  save,
+  busy,
+  original,
+  editing,
+  remove,
+}: Props & {
+  original: Payment
+  editing?: Payment
+  remove: (p: Payment) => void
+}) {
+  const [id] = useState(() => editing?.id ?? crypto.randomUUID())
+  const before = account(data, s.id)
+  const limit = before.net(original) + (editing?.amount ?? 0)
+  const [value, setValue] = useState(() => (editing?.amount ?? limit).toLocaleString('fa-IR'))
+  const [date, setDate] = useState(editing?.date ?? today())
+  const [error, warn] = useState('')
+  const price = amount(value)
+  const posting: Payment = {
+    id,
+    amount: price,
+    date,
+    studentId: s.id,
+    refundOf: original.id,
+    lessonId: null,
+    note: '',
+  }
+  const valid = validNumber(price) && price > 0 && price <= limit
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy) return
+    if (!valid) return warn('مبلغ باید مثبت و حداکثر برابر با مبلغ قابل بازگشت باشد.')
+    if (date < original.date || date > today())
+      return warn('تاریخ بازپرداخت باید بین روز دریافت و امروز باشد.')
+    const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
+    save(applyPayment(data, { ...posting, note, ...paymentInfo(e.currentTarget) }), 'بازپرداخت ذخیره شد')
+  }
+  return (
+    <form className="stack" onSubmit={submit} onChange={() => warn('')} inert={busy}>
+      <strong>
+        {s.name} · <bdi>{receiptNumber(original.id)}</bdi>
+      </strong>
+      <small>
+        دریافت در {fullDate(original.date)} · {money(original.amount)}
+        <br />
+        قابل بازگشت · {money(limit)}
+      </small>
+      <p>مبلغی را که به دانش‌آموز برگرداندید وارد کنید. این ثبت فقط حساب پرونده را تغییر می‌دهد.</p>
+      <Toman value={value} set={setValue} label="مبلغ بازپرداخت" />
+      <DateField label="تاریخ بازپرداخت" value={date} onChange={setDate} />
+      <TransferFields payment={editing} />
+      <label>
+        دلیل بازپرداخت
+        <input name="note" defaultValue={editing?.note} maxLength={500} />
+      </label>
+      {valid && <PaymentImpact before={before} after={account(applyPayment(data, posting), s.id)} />}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>
+        {editing ? 'ذخیره تغییرات' : 'تأیید ثبت بازپرداخت'}
+      </button>
+      {editing && (
+        <button type="button" className="link danger" onClick={() => remove(editing)}>
+          حذف بازپرداخت
         </button>
       )}
     </form>

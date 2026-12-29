@@ -2,7 +2,9 @@ import { validData } from '../server/validate.mjs'
 import { backupKey, type BackupKey } from './backup.ts'
 import type { Data } from './model.ts'
 
-export type OfflineSnapshot = { data: Data; revision: string; twoFactor: boolean }
+// Only pending, mergeable edits keep their original server data. This never
+// leaves the encrypted payload and is dropped after acknowledgement.
+export type OfflineSnapshot = { data: Data; revision: string; twoFactor: boolean; syncBase?: Data }
 export type LocalCopy = {
   id: string
   pending: boolean
@@ -42,7 +44,7 @@ function assertCopy(copy: LocalCopy) {
     !(copy.iv instanceof Uint8Array && copy.iv.length === 12) ||
     !(copy.ciphertext instanceof ArrayBuffer) ||
     copy.ciphertext.byteLength < 16 ||
-    copy.ciphertext.byteLength > maxBytes + 16
+    copy.ciphertext.byteLength > (copy.pending ? 2 * maxBytes : maxBytes) + 16
   )
     throw new Error('نسخهٔ آفلاین این دستگاه معتبر نیست.')
 }
@@ -53,7 +55,8 @@ function assertSnapshot(snapshot: OfflineSnapshot) {
     typeof snapshot.revision !== 'string' ||
     !/^[\w".:/+=-]{1,256}$/.test(snapshot.revision) ||
     typeof snapshot.twoFactor !== 'boolean' ||
-    !validData(snapshot.data)
+    !validData(snapshot.data) ||
+    (snapshot.syncBase !== undefined && !validData(snapshot.syncBase))
   )
     throw new Error('اطلاعات برای ذخیرهٔ آفلاین معتبر نیست.')
 }
@@ -137,8 +140,13 @@ export async function writeCopy(
 ): Promise<LocalCopy> {
   assertSnapshot(snapshot)
   const { data, revision, twoFactor } = snapshot
-  const bytes = encode.encode(JSON.stringify({ data, revision, twoFactor }))
-  if (bytes.length > maxBytes) throw new Error('حجم اطلاعات از ظرفیت همگام‌سازی بیشتر است.')
+  const current = encode.encode(JSON.stringify({ data, revision, twoFactor }))
+  const bytes =
+    pending && snapshot.syncBase
+      ? encode.encode(JSON.stringify({ data, revision, twoFactor, syncBase: snapshot.syncBase }))
+      : current
+  if (current.length > maxBytes || bytes.length > 2 * maxBytes)
+    throw new Error('حجم اطلاعات از ظرفیت همگام‌سازی بیشتر است.')
   const metadata = {
     id: crypto.randomUUID(),
     savedAt: Date.now(),

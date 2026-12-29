@@ -1,6 +1,8 @@
 import type { Data, Student, Lesson, Payment } from './model.ts'
 import { addDays } from './dates.ts'
 import { validSlotKey } from '../server/validate.mjs'
+import { feeOn, planOn, slotsOn } from './terms.ts'
+import { billing } from './billing.ts'
 
 export const order = (a: Lesson, b: Lesson) => (a.date + a.time).localeCompare(b.date + b.time)
 export const replace = <T extends { id: string }>(rows: T[], row: T) => [
@@ -14,13 +16,15 @@ export function newLesson(
   minutes = 90,
   id = crypto.randomUUID() as string,
 ): Lesson {
+  const plan = planOn(s, date)
   return {
     id,
     studentId: s.id,
     date,
     time,
     minutes,
-    fee: s.fee,
+    fee: feeOn(s, date, minutes),
+    ...(plan ? { plan } : {}),
     topic: '',
     homework: '',
     ...(s.online ? { online: true, meeting: s.meeting ?? '' } : {}),
@@ -45,8 +49,7 @@ export function schedule(data: Data, from: string, to: string) {
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const day = new Date(d).getUTCDay()
     for (const s of active) {
-      if (s.start > d) continue
-      for (const slot of s.slots) {
+      for (const slot of slotsOn(s, d)) {
         if (slot.day !== day) continue
         const id = slotId({ studentId: s.id, date: d, time: slot.time })
         if (overridden.has(id)) continue
@@ -71,7 +74,7 @@ export function removeLesson(data: Data, id: string): Data {
       if (validSlotKey(original)) skipped.add(original)
     }
     const day = new Date(lesson.date).getUTCDay()
-    if (s.start <= lesson.date && s.slots.some((v) => v.day === day && v.time === lesson.time))
+    if (slotsOn(s, lesson.date).some((v) => v.day === day && v.time === lesson.time))
       skipped.add(lesson.date + '/' + lesson.time)
     return skipped.size === (s.skippedSlots?.length ?? 0) ? s : { ...s, skippedSlots: [...skipped] }
   })
@@ -101,9 +104,15 @@ export function account(data: Data, id: string) {
     .filter((p) => p.studentId === id)
     .sort((a, b) => a.date.localeCompare(b.date))
   const paid = new Map<string, number>()
+  const refunded = new Map<string, number>()
+  for (const p of payments) {
+    if (p.refundOf) refunded.set(p.refundOf, (refunded.get(p.refundOf) ?? 0) + p.amount)
+  }
+  const net = (p: Payment) => (p.refundOf ? 0 : p.amount - (refunded.get(p.id) ?? 0))
   const allocated = new Map<string, { lesson: Lesson; amount: number }[]>()
   const byId = new Map(lessons.map((l) => [l.id, l]))
-  const due = (l: Lesson) => Math.max(0, l.fee - (paid.get(l.id) ?? 0))
+  const bill = billing(lessons)
+  const due = (l: Lesson) => Math.max(0, bill.charge(l) - (paid.get(l.id) ?? 0))
   function allocate(p: Payment, l: Lesson, value: number) {
     const used = Math.min(value, due(l))
     if (used > 0) {
@@ -117,8 +126,8 @@ export function account(data: Data, id: string) {
     allocated.set(p.id, [])
     const target = p.lessonId ? byId.get(p.lessonId) : undefined
     if (target && (target.status === 'held' || target.status === 'planned'))
-      return { p, left: allocate(p, target, p.amount), after: undefined }
-    return { p, left: p.amount, after: target }
+      return { p, left: allocate(p, bill.owner(target), net(p)), after: undefined }
+    return { p, left: net(p), after: target }
   })
   let credit = 0
   for (const entry of balances) {
@@ -130,9 +139,24 @@ export function account(data: Data, id: string) {
     credit += left
   }
   const debt = held.reduce((n, l) => n + due(l), 0)
-  const total = payments.reduce((n, p) => n + p.amount, 0)
+  const total = payments.reduce((n, p) => n + net(p), 0)
   const prepaid = lessons.reduce((n, l) => n + (l.status === 'planned' ? (paid.get(l.id) ?? 0) : 0), 0)
-  return { held, payments, lessons, byId, allocated, paid, due, debt, total, credit, prepaid }
+  return {
+    held,
+    payments,
+    lessons,
+    byId,
+    allocated,
+    paid,
+    due,
+    debt,
+    total,
+    credit,
+    prepaid,
+    refunded,
+    net,
+    bill,
+  }
 }
 export const statusLabel = {
   held: 'برگزار شد',

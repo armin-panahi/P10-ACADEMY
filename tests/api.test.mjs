@@ -350,8 +350,36 @@ function mockProductionBlob(t) {
   })
   const localFetch = globalThis.fetch
   const blob = { stored: data, etag: '"123"', metadataEtag: '"123"', heads: 0, writes: [] }
+  blob.recovery = new Map()
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (url === origin + '/api') return localFetch(url, init)
+    const target = new URL(url)
+    const path = target.searchParams.get('pathname') ?? target.pathname.slice(1)
+    if (path.startsWith('academy/recovery/')) {
+      assert.match(path, /^academy\/recovery\/[a-f0-9-]{36}\.json\.gz$/)
+      const headers = new Headers(init.headers)
+      if (init.method === 'PUT') {
+        assert.equal(headers.get('x-vercel-blob-access'), 'private')
+        assert.notEqual(headers.get('x-allow-overwrite'), '1')
+        assert.equal(blob.recovery.has(path), false)
+        const content = Buffer.from(await new Response(init.body).arrayBuffer())
+        blob.recovery.set(path, content)
+        return Response.json({ etag: '"backup"', pathname: path })
+      }
+      assert.equal(init.method, 'GET')
+      assert.equal(target.searchParams.get('cache'), '0')
+      assert.equal(target.hostname, 'mockstore.private.blob.vercel-storage.com')
+      assert.equal(headers.get('accept-encoding'), 'identity')
+      if (!blob.recovery.has(path)) return new Response(null, { status: 404 })
+      return new Response(blob.recovery.get(path), { headers: { etag: '"backup"' } })
+    }
+    if (target.pathname.endsWith('/delete')) {
+      for (const id of JSON.parse(init.body).urls) {
+        assert.match(id, /^academy\/recovery\//)
+        blob.recovery.delete(id)
+      }
+      return Response.json({})
+    }
     if (init.method === 'GET') {
       // The SDK implements head(pathname) as a metadata GET with a url parameter.
       const pathname = new URL(url).searchParams.get('url')
@@ -368,7 +396,7 @@ function mockProductionBlob(t) {
     const writeHeaders = new Headers(init.headers)
     blob.writes.push(writeHeaders)
     const payload = await new Response(init.body).json()
-    if (writeHeaders.get('x-if-match') !== blob.metadataEtag) {
+    if (blob.rejectWrite || writeHeaders.get('x-if-match') !== blob.metadataEtag) {
       return Response.json({ error: { code: 'precondition_failed' } }, { status: 412 })
     }
     blob.stored = payload
@@ -378,6 +406,33 @@ function mockProductionBlob(t) {
   })
   return blob
 }
+
+test('a rejected Blob commit drops only the staged recovery generation and preserves the previous snapshot', async (t) => {
+  const blob = mockProductionBlob(t)
+  const cookie = sessionCookie().split(';')[0]
+  const send = (body) => request(body, cookie, { origin: origin.replace('http:', 'https:') })
+  const changed = { ...data, payments: [] }
+  const saved = await send({ action: 'save', revision: blob.metadataEtag, data: changed })
+  assert.equal(saved.status, 200)
+  const revision = saved.body.revision
+  const ref = blob.stored.vault
+  assert.equal(blob.recovery.size, 1)
+  blob.rejectWrite = true
+  const conflict = await send({ action: 'save', revision, data })
+  assert.equal(conflict.status, 409)
+  assert.equal(blob.recovery.size, 1)
+  assert.equal(blob.stored.vault, ref)
+  const list = await send({ action: 'vault', revision, section: 'backups' })
+  assert.equal(list.status, 200)
+  assert.equal(list.body.total, 2)
+  assert.equal(list.body.items[0].payments, 0)
+  const id = list.body.items[1].id
+  const snapshot = await send({ action: 'vault', revision, section: 'snapshot', id })
+  assert.deepEqual(snapshot.body.data, data)
+  const trash = await send({ action: 'vault', revision, section: 'trash' })
+  assert.equal(trash.body.total, 1)
+  assert.deepEqual(trash.body.items[0].before, data.payments[0])
+})
 
 test('production uses private uncached Blob reads and conditional writes via SDK', async (t) => {
   const blob = mockProductionBlob(t)
@@ -500,13 +555,17 @@ for (const withAuth of [false, true]) {
     assert.equal((await session()).status, 401)
     assert.equal((await send({ action: 'studentLogin', code }, '')).status, 401)
     assert.deepEqual((await send()).body, saved.body)
-    // Once the last grant is revoked, the next data save can drop the empty envelope.
+    // Drop the empty portal while preserving the separately stored backup.
     const final = await send({ action: 'save', revision: saved.body.revision, data })
     assert.equal(final.status, 200)
-    assert.deepEqual(
-      blob.stored,
-      auth ? { format: 2, auth: { version: auth.version, password: auth.password }, data } : data,
-    )
+    assert.deepEqual(blob.stored, {
+      format: 4,
+      vault: blob.stored.vault,
+      data,
+      ...(auth && { auth: { version: auth.version, password: auth.password } }),
+    })
+    assert.equal(blob.recovery.size, 1)
+    assert.ok(blob.recovery.has('academy/recovery/' + blob.stored.vault + '.json.gz'))
   })
 }
 
@@ -538,7 +597,8 @@ for (const weak of [false, true]) {
       assert.equal(saved.status, 200)
       assert.equal(blob.writes.at(-1).get('x-if-match'), previous)
       assert.notEqual(saved.body.revision, previous)
-      assert.deepEqual(blob.stored, { format: 2, auth, data: next })
+      assert.deepEqual(blob.stored, { format: 4, vault: blob.stored.vault, auth, data: next })
+      assert.equal(blob.recovery.size, 1)
 
       // An older tab cannot undo the change by posting its original snapshot.
       const writes = blob.writes.length

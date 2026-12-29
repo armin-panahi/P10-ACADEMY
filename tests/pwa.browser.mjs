@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { responsiveFixture, verifyResponsive } from './responsive.mjs'
+import { registerPlans } from './plan-workflow.mjs'
 
 const pass = randomUUID()
 const key = randomUUID()
@@ -201,6 +202,7 @@ async function preview(t, port, seed, fixedTime) {
       await done
     }
     rmSync(data + '.videos', { recursive: true, force: true })
+    rmSync(data + '.vault', { recursive: true, force: true })
     try {
       unlinkSync(data)
     } catch (e) {
@@ -264,6 +266,7 @@ const heldMonday = {
   topic: 'توابع',
   homework: '',
 }
+registerPlans({ test, assert, preview, click, saveDialog, weeklySeed, weeklyStudent, weeklyId })
 const receipt = (lessonId) => ({
   id: randomUUID(),
   lessonId,
@@ -660,6 +663,159 @@ test(
     await click(other.locator('dialog'), 'تأیید حذف پرداخت')
     await other.locator('dialog [role=alert]').first().waitFor()
     assert.deepEqual(serverData(), { ...saved, payments: [{ ...saved.payments[0], amount: 400000 }] })
+  },
+)
+
+test(
+  'past appointments retain prices and weekly times, selective restore and trash preserve receipts',
+  { timeout: 90000 },
+  async (t) => {
+    const seed = weeklySeed()
+    const { p, serverData } = await preview(t, '4310', seed, '2026-12-30T17:01:00Z')
+    const dialog = p.locator('dialog')
+    await p.setViewportSize({ width: 390, height: 844 })
+    const form = await studentDraft(p, weeklyStudent.name, weeklyStudent.name)
+    await form.locator('[name=fee]').fill('900000')
+    await form.locator('[name=time0]').fill('18:00')
+    await saveStudent(form)
+    const updated = serverData().students[0]
+    assert.equal(updated.start, weeklyStudent.start)
+    assert.equal(updated.schedules.length, 2)
+    await click(p.locator('aside nav'), 'داشبورد')
+    await p.getByRole('button', { name: /همهٔ نوبت‌ها و فیلترها/ }).click()
+    await p.getByLabel('دانش‌آموز برای ثبت نتیجه').selectOption('a')
+    const old = p.locator('.row').filter({ hasText: 'ثبت نتیجه' }).filter({ hasText: 'دوشنبه' })
+    assert.equal(await old.count(), 2)
+    await old.first().click()
+    assert.match(await dialog.innerText(), /۱۹:۰۰/)
+    assert.match(await dialog.innerText(), /۷۰۰٬۰۰۰/)
+    await dialog.getByRole('checkbox', { name: /ثبت پرداخت/ }).check()
+    await saveDialog(p, 'ذخیره جلسه')
+    const saved = serverData()
+    assert.equal(saved.lessons[0].fee, 700000)
+    await click(p.locator('aside nav'), 'دانش‌آموزان')
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await p.locator('.lesson-remove').click()
+    await saveDialog(p, 'تأیید حذف جلسه')
+    assert.equal(serverData().payments[0].lessonId, null)
+    const vault = async () => {
+      await click(p, 'تنظیمات')
+      await dialog.getByText('سوابق و بازیابی', { exact: true }).click()
+    }
+    await vault()
+    await click(dialog, 'تغییرات')
+    await dialog.locator('summary').filter({ hasText: 'حذف جلسه' }).first().click()
+    assert.match(await dialog.locator('details[open]').innerText(), /۷۰۰٬۰۰۰/)
+    await click(dialog, 'سطل زباله')
+    await dialog.locator('summary').first().click()
+    await click(dialog, 'بازگرداندن جلسه')
+    await verifyLayout(p)
+    await saveDialog(p, 'تأیید بازیابی')
+    assert.deepEqual(serverData().lessons, saved.lessons)
+    assert.deepEqual(serverData().payments, saved.payments)
+    await vault()
+    await dialog.locator('.row').last().click()
+    await dialog.getByLabel('پروندهٔ دانش‌آموز').selectOption('a')
+    await dialog.getByLabel('بخش قابل بازیابی').selectOption('profile')
+    await click(dialog, 'بررسی بازیابی')
+    await saveDialog(p, 'تأیید بازیابی')
+    const restored = serverData()
+    assert.equal(restored.students[0].fee, 700000)
+    assert.deepEqual(restored.payments, saved.payments)
+    assert.deepEqual(restored.lessons, saved.lessons)
+  },
+)
+
+test(
+  'daily overview opens tasks and income; search finds receipts and lesson work',
+  { timeout: 60000 },
+  async (t) => {
+    const paid = { ...receipt(weeklyId), note: 'تمرین پرداخت', reference: '1235467', method: 'card' }
+    const { p, serverData } = await preview(
+      t,
+      '4311',
+      weeklySeed([{ ...heldMonday, homework: 'تمرین کسرها' }], [paid]),
+      lessonTime,
+    )
+    await p.setViewportSize({ width: 390, height: 844 })
+    await click(p.locator('aside nav'), 'داشبورد')
+    const daily = p.locator('.daily')
+    assert.match(await daily.innerText(), /۷۰۰٬۰۰۰/)
+    await daily.getByRole('button', { name: /تکالیف باز/ }).click()
+    await daily.getByText('تمرین کسرها').waitFor()
+    await click(daily, 'انجام شد')
+    await daily.getByText(/تکلیف بازی نمانده/).waitFor()
+    assert.equal(serverData().lessons[0].completed, true)
+    await daily.getByRole('button', { name: /خالص دریافتی/ }).click()
+    await daily.getByText(paid.note).waitFor()
+    await click(p, 'جست‌وجوی سریع')
+    await p.locator('[data-search]').fill('۱۲۳۵۴۶۷')
+    await p.locator('dialog .row').first().click()
+    await p.locator('dialog [name=note]').waitFor()
+    await verifyLayout(p)
+  },
+)
+
+test(
+  'receipt PDF, tracking data and a dated partial refund stay consistent through reload and undo',
+  { timeout: 75000 },
+  async (t) => {
+    const { p, serverData } = await preview(t, '4312', weeklySeed([heldMonday]), '2026-12-30T17:01:00Z')
+    await p.setViewportSize({ width: 390, height: 844 })
+    const open = async () => {
+      await p.getByText(weeklyStudent.name, { exact: true }).click()
+      await click(p, 'پرداخت‌ها')
+    }
+    const dialog = p.locator('dialog')
+    await open()
+    await click(p, 'ثبت پرداخت')
+    await dialog.locator('summary').click()
+    await dialog.locator('[name=method]').selectOption('transfer')
+    await dialog.locator('[name=reference]').fill('۹۸۷۶')
+    await dialog.locator('[name=note]').fill('یادداشت خصوصی')
+    await dialog.getByLabel('روز تاریخ دریافت').selectOption({ label: '۸' })
+    await saveDialog(p, 'ثبت پرداخت')
+    const [original] = serverData().payments
+    assert.equal(original.reference, '9876')
+    assert.equal(original.method, 'transfer')
+    const proof = async () => {
+      await p.locator('.receipt-actions [title="مشاهده رسید"]').first().click()
+      await verifyLayout(p)
+      const result = await dialog.innerText()
+      assert.doesNotMatch(result, /یادداشت خصوصی/)
+      assert.match(result, /P10-/)
+      const download = p.waitForEvent('download')
+      await click(dialog, 'دانلود PDF')
+      const file = await download
+      const path = await file.path()
+      assert.match(readFileSync(path).subarray(0, 8).toString(), /^%PDF-/)
+      await click(dialog, 'بستن')
+    }
+    await proof()
+    await p.locator('.receipt-edit').first().click()
+    await click(dialog, 'ثبت بازپرداخت')
+    await dialog.getByLabel(/مبلغ بازپرداخت/).fill('750000')
+    await click(dialog, 'تأیید ثبت بازپرداخت')
+    await dialog.getByRole('alert').waitFor()
+    assert.equal(serverData().payments.length, 1)
+    await dialog.getByLabel(/مبلغ بازپرداخت/).fill('250000')
+    await saveDialog(p, 'تأیید ثبت بازپرداخت')
+    const saved = serverData()
+    assert.deepEqual(saved.payments[0], original)
+    assert.equal(saved.payments[1].refundOf, original.id)
+    assert.equal(saved.payments[1].amount, 250000)
+    await p.reload()
+    await open()
+    assert.match(await p.locator('.profile .stats b').nth(1).innerText(), /۴۵۰٬۰۰۰/)
+    assert.match(await p.locator('.profile .stats b').nth(2).innerText(), /۲۵۰٬۰۰۰/)
+    await p.getByLabel('نمایش پرداخت‌ها').selectOption('refund')
+    await proof()
+    await p.locator('.receipt-remove').click()
+    await saveDialog(p, 'تأیید حذف بازپرداخت')
+    assert.deepEqual(serverData().payments, [original])
+    await click(p.locator('.toast'), 'بازگردانی')
+    await p.locator('.receipt-entry').first().waitFor()
+    assert.deepEqual(serverData(), saved)
   },
 )
 
@@ -1092,5 +1248,69 @@ test(
     await p.reload()
     await p.getByText('اتصال به سرور برقرار نیست').waitFor()
     assert.equal(await p.locator('[name=unlock]').count(), 0)
+  },
+)
+
+test(
+  'reconnecting an encrypted offline draft merges independent records and compares conflicting changes',
+  { timeout: 100000 },
+  async (t) => {
+    const seed = weeklySeed()
+    const first = { ...weeklyStudent, name: 'نمونه یک', slots: [] }
+    const second = { ...first, name: 'نمونه دو', id: 'b' }
+    seed.data.students = [first, second]
+    const { p, ctx, browser, base, serverData } = await preview(t, '4321', seed)
+    const remote = await browser.newContext()
+    remote.setDefaultTimeout(15000)
+    const other = await remote.newPage()
+    await other.goto(base + '/?view=students')
+    await login(other)
+    await click(p, 'تنظیمات')
+    await p.getByRole('button', { name: /دسترسی آفلاین/ }).click()
+    await p.locator('[name=localPassword]').fill(key)
+    await p.locator('[name=repeat]').fill(key)
+    await click(p, 'فعال‌سازی دسترسی آفلاین')
+    await p.getByText('نسخهٔ رمزدار روی این دستگاه فعال است.').waitFor()
+    await click(p, 'بستن')
+    await ctx.setOffline(true)
+    await p.locator('.pwa-note').waitFor()
+    await p.getByText(first.name, { exact: true }).click()
+    await heldLessonDraft(p, 'آزمون همگام‌سازی')
+    await saveDialog(p, 'ذخیره جلسه')
+    await click(p, 'پرداخت این جلسه')
+    await saveDialog(p, 'ثبت پرداخت')
+    await p.getByText(/فقط روی این دستگاه/).waitFor()
+    await p.reload()
+    await p.locator('[name=unlock]').fill(key)
+    await click(p, 'باز کردن قفل')
+    await p.getByText(/فقط روی این دستگاه/).waitFor()
+    await saveStudent(await studentDraft(other, 'ویرایش از دستگاه دوم', second.name))
+    assert.equal(serverData().payments.length, 0)
+    await ctx.setOffline(false)
+    await p.locator('.pwa-note').waitFor({ state: 'hidden', timeout: 22000 })
+    await p.getByText('ویرایش از دستگاه دوم', { exact: true }).waitFor()
+    const saved = serverData()
+    assert.equal(saved.lessons.length, 1)
+    assert.equal(saved.lessons[0].topic, 'آزمون همگام‌سازی')
+    assert.equal(saved.payments.length, 1)
+    assert.equal(saved.payments[0].lessonId, saved.lessons[0].id)
+    assert.equal(saved.students.find((s) => s.id === second.id).name, 'ویرایش از دستگاه دوم')
+
+    await other.reload()
+    await ctx.setOffline(true)
+    await p.locator('.pwa-note').waitFor()
+    await saveStudent(await studentDraft(p, 'ویرایش این دستگاه', first.name))
+    await saveStudent(await studentDraft(other, 'ویرایش سرور', first.name))
+    await p.setViewportSize({ width: 320, height: 640 })
+    await ctx.setOffline(false)
+    await click(p, 'بررسی')
+    const comparison = p.locator('dialog .offline-compare')
+    await comparison.locator('summary').click()
+    assert.match(await comparison.innerText(), /ویرایش این دستگاه/)
+    assert.match(await comparison.innerText(), /ویرایش سرور/)
+    await verifyLayout(p)
+    assert.deepEqual(serverData().payments, saved.payments)
+    assert.equal(serverData().students.find((s) => s.id === first.id).name, 'ویرایش سرور')
+    await remote.close()
   },
 )

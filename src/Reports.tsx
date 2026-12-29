@@ -31,7 +31,10 @@ export function Reports({ data }: { data: Data }) {
   return (
     <div className="p10-reports">
       <h2>دریافتی تا امروز</h2>
-      <small>همه پرداخت‌ها، از جمله پیش‌پرداخت‌ها و پرونده‌های بایگانی‌شده</small>
+      <small>
+        خالص دریافتی با احتساب پیش‌پرداخت‌ها و پرونده‌های بایگانی‌شده و کسر بازپرداخت‌ها در تاریخ برگشت
+        وجه
+      </small>
       <div className="rep-totals">
         <div>
           امروز<b>{money(totals.day)}</b>
@@ -98,7 +101,7 @@ export function Reports({ data }: { data: Data }) {
               {report.months.map((m) => (
                 <div key={m.start}>
                   <span>{m.title}</span>
-                  <progress aria-label={'دریافتی ' + m.title} max={peak} value={m.total} />
+                  <progress aria-label={'دریافتی ' + m.title} max={peak} value={Math.max(0, m.total)} />
                   <b>{money(m.total)}</b>
                 </div>
               ))}
@@ -130,7 +133,10 @@ export function Reports({ data }: { data: Data }) {
                         {s.archived ? ' · بایگانی' : ''}
                       </small>
                     </div>
-                    <span>{money(p.amount)}</span>
+                    <span>
+                      {p.refundOf ? 'بازپرداخت · ' : ''}
+                      {money(p.refundOf ? -p.amount : p.amount)}
+                    </span>
                   </div>
                 ))}
                 {limit < report.rows.length && (
@@ -167,7 +173,7 @@ function StatementContent({ data, s }: StatementProps) {
       <dl>
         <div>
           <dt>شهریه جلسات برگزارشده</dt>
-          <dd>{amount(ledger.held.reduce((n, l) => n + l.fee, 0))}</dd>
+          <dd>{amount(ledger.held.reduce((n, l) => n + ledger.bill.charge(l), 0))}</dd>
         </div>
         <div>
           <dt>کل پرداختی</dt>
@@ -205,7 +211,10 @@ function StatementContent({ data, s }: StatementProps) {
                     {jalaliDate(l.date)}
                     <small>{fa(l.time)}</small>
                   </td>
-                  <td data-label="شهریه">{amount(l.fee)}</td>
+                  <td data-label="شهریه">
+                    {amount(ledger.bill.charge(l))}
+                    {l.plan && <small>{ledger.bill.label(l)}</small>}
+                  </td>
                   <td data-label="پرداختی">{amount(ledger.paid.get(l.id) ?? 0)}</td>
                   <td data-label="مانده">{amount(ledger.due(l))}</td>
                 </tr>
@@ -228,12 +237,16 @@ function StatementContent({ data, s }: StatementProps) {
             <tbody>
               {ledger.payments.map((p) => {
                 const rows = ledger.allocated.get(p.id) ?? []
-                const unused = p.amount - rows.reduce((n, r) => n + r.amount, 0)
+                const unused = ledger.net(p) - rows.reduce((n, r) => n + r.amount, 0)
                 return (
                   <tr key={p.id}>
                     <td data-label="تاریخ">{jalaliDate(p.date)}</td>
-                    <td data-label="مبلغ">{amount(p.amount)}</td>
+                    <td data-label="مبلغ">{amount(p.refundOf ? -p.amount : p.amount)}</td>
                     <td data-label="محل مصرف و اعتبار" className="rep-allocations">
+                      {p.refundOf && <small>بازپرداخت</small>}
+                      {ledger.refunded.has(p.id) && (
+                        <small>مبلغ برگشتی · {amount(ledger.refunded.get(p.id)!)}</small>
+                      )}
                       {rows.map(({ lesson: l, amount: value }) => (
                         <small key={l.id}>
                           {l.status === 'planned' ? 'پیش‌پرداخت' : 'جلسه'} {jalaliDate(l.date)} ساعت{' '}

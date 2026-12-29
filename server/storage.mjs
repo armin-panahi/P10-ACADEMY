@@ -1,5 +1,7 @@
 import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { validVaultId, writeVault, readVault, discardVault, updateVault } from './vault.mjs'
 import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -10,7 +12,8 @@ import { validPortal } from './student.mjs'
 const pathname = 'academy/v1.json'
 const initial = () => ({ data: { students: [], lessons: [], payments: [] }, revision: 'new' })
 
-export const publicRevision = (state) => state.portal?.revision ?? state.auth?.viewRevision ?? state.revision
+export const publicRevision = (state) =>
+  state.portal?.revision ?? state.auth?.viewRevision ?? state.revision
 
 export function localFile() {
   if (process.env.VERCEL || process.env.NODE_ENV === 'production') return null
@@ -60,7 +63,11 @@ async function readBlob() {
       throw new Error('Blob revision changed during read')
     revision = metadata.etag
   }
-  // Older stores contain raw records or the format 2 administrator envelope.
+  if (stored?.format === 4) {
+    if (!validVaultId(stored.vault)) throw new Error('Invalid recovery settings')
+    return { data: stored.data, auth: stored.auth, portal: stored.portal, revision, vault: stored.vault }
+  }
+  // Older stores contain raw records or an auth or portal envelope.
   if (stored?.format === 3) {
     if (!stored.portal) throw new Error('Missing access settings')
     return { data: stored.data, auth: stored.auth, portal: stored.portal, revision }
@@ -74,6 +81,8 @@ export async function readData() {
   const file = localFile()
   const state = file ? readLocal(file) : await readBlob()
   if (!state.revision || !validData(state.data)) throw new Error('Invalid data in storage')
+  if (state.vault !== undefined && !validVaultId(state.vault))
+    throw new Error('Invalid recovery settings')
   if (state.auth !== undefined && !validAuth(state.auth))
     throw new Error('Invalid credentials in storage')
   if (state.portal !== undefined && !validPortal(state.portal, state.data))
@@ -81,12 +90,18 @@ export async function readData() {
   return state
 }
 
-export async function saveData(data, revision, auth, portal) {
-  const content = { data, ...(auth && { auth }), ...(portal && { portal }) }
+export async function saveData(data, revision, auth, portal, vault) {
+  const content = { data, ...(auth && { auth }), ...(portal && { portal }), ...(vault && { vault }) }
   const file = localFile()
   if (file) return writeLocal(file, content, revision)
   try {
-    const stored = portal ? { format: 3, ...content } : auth ? { format: 2, ...content } : data
+    const stored = vault
+      ? { format: 4, ...content }
+      : portal
+        ? { format: 3, ...content }
+        : auth
+          ? { format: 2, ...content }
+          : data
     const result = await put(pathname, JSON.stringify(stored), {
       access: 'private',
       addRandomSuffix: false,
@@ -97,7 +112,37 @@ export async function saveData(data, revision, auth, portal) {
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) return null
     // Two tabs may attempt to create the very first snapshot.
-    if (revision === 'new' && (await readBlob()).revision !== 'new') return null
+    if (revision === 'new') {
+      const current = await readBlob()
+      if (vault && current.vault === vault) return current
+      if (current.revision !== 'new') return null
+    }
     throw error
   }
+}
+
+export async function readRecovery(state) {
+  try {
+    return await readVault(state.vault, localFile())
+  } catch (error) {
+    // Another writer may already have retired the generation we just read.
+    // Never silently start an empty history on a storage failure.
+    if ((await readData()).revision !== state.revision) return null
+    throw error
+  }
+}
+
+export async function saveRecords(state, data, auth, portal, restoring) {
+  if (state.vault && isDeepStrictEqual(state.data, data))
+    return saveData(data, state.revision, auth, portal, state.vault)
+  const previous = await readRecovery(state)
+  if (!previous) return null
+  const file = localFile()
+  const id = randomUUID()
+  await writeVault(id, updateVault(previous, state.data, data, restoring), file)
+  // On an ambiguous network error, do not delete the candidate. A committed
+  // primary object may already refer to it even if the response was lost.
+  const committed = await saveData(data, state.revision, auth, portal, id)
+  await discardVault(committed ? state.vault : id, file)
+  return committed
 }
