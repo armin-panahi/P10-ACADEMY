@@ -549,7 +549,8 @@ function Dashboard({
                   {parts.map(({ lesson, amount }) => (
                     <button className="sp-row" key={lesson.id} onClick={() => setSelection(lesson.id)}>
                       <span>
-                        {lesson.status === 'held' ? 'جلسه' : 'پیش‌پرداخت'} {shortDate(lesson.date)}
+                        {lesson.status === 'held' ? 'جلسه' : 'پیش‌پرداخت'} {fullDate(lesson.date)}
+                        <small>{range(lesson)}</small>
                       </span>
                       <b>{money(amount)}</b>
                       <ChevronLeft />

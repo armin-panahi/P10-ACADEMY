@@ -10,6 +10,7 @@ import {
   slotId,
 } from '../src/domain.ts'
 import { duplicateLessons, previewLessonMerge } from '../src/lesson-duplicates.ts'
+import { applyPayment, paymentChoices, receiptDetails, removePayment } from '../src/payments.ts'
 import { addDays, amount, fa, range, weekStart } from '../src/dates.ts'
 
 const start = '2026-12-26' // Saturday
@@ -41,6 +42,79 @@ const payment = (id, amount, lessonId = null, date = start) => ({
 })
 const data = (lessons = [], payments = [], students = [student]) => ({ students, lessons, payments })
 const day = (n) => addDays(start, n)
+
+test('one open class is suggested and a weekly prepayment materializes just the selected slot once', () => {
+  const first = occurrence('first', 1)
+  const other = { ...occurrence('other', 2), studentId: second.id }
+  const state = data([first, other], [payment('part', 35, first.id)], [student, second])
+  const choices = paymentChoices(state, student, day(2))
+  assert.equal(choices.suggested, first)
+  assert.equal(choices.available(first), 65)
+  assert.equal(choices.options.has(other.id), false)
+  const next = choices.planned[0]
+  assert.equal(next.date, day(7))
+  const advance = payment('advance', 30, next.id)
+  const saved = applyPayment(state, advance, next)
+  assert.deepEqual(applyPayment(saved, advance, next), saved)
+  assert.deepEqual(saved.lessons, [first, other, next])
+  const ledger = account(saved, student.id)
+  assert.equal(ledger.prepaid, 30)
+  assert.equal(ledger.debt, 65)
+  const removed = removePayment(saved, advance)
+  assert.deepEqual(removed.lessons, saved.lessons)
+  assert.deepEqual(removed.payments, state.payments)
+  assert.equal(account(removed, student.id).prepaid, 0)
+})
+
+test('same-day updates keep receipt order, show split amounts and recalculate only the affected account', () => {
+  const a = occurrence('l1', 1)
+  const b = occurrence('l2', 2)
+  const first = payment('early', 120)
+  const later = payment('later', 110)
+  const separate = { ...payment('unrelated', 60), studentId: second.id }
+  const state = data([a, b], [first, later, separate], [student, second])
+  const edited = { ...first, note: 'updated' }
+  const saved = applyPayment(state, edited)
+  const ledger = account(saved, student.id)
+  assert.deepEqual(saved.payments, [edited, later, separate])
+  assert.deepEqual(receiptDetails(ledger, edited).parts, [
+    { lesson: a, amount: 100 },
+    { lesson: b, amount: 20 },
+  ])
+  assert.equal(receiptDetails(ledger, later).credit, 30)
+  const choices = paymentChoices(saved, student, day(2), later)
+  assert.ok(choices.options.has(a.id))
+  const reassigned = { ...later, amount: 70, lessonId: a.id }
+  const linked = applyPayment(saved, reassigned, a)
+  const after = account(linked, student.id)
+  assert.deepEqual(receiptDetails(after, reassigned).parts, [{ lesson: a, amount: 70 }])
+  assert.equal(paymentChoices(linked, student, day(2), edited).available(a), 30)
+  assert.equal(after.due(b), 10)
+  const removed = removePayment(linked, reassigned)
+  assert.deepEqual(removed.payments, [edited, separate])
+  assert.equal(account(removed, student.id).due(b), 80)
+  assert.equal(account(removed, second.id).credit, 60)
+  assert.deepEqual(state.payments, [first, later, separate])
+})
+
+test('cancelled and missing targets stay identifiable when money has moved or became credit', () => {
+  const old = occurrence('old', 1, 'cancelled')
+  const held = occurrence('new', 2)
+  const redirected = payment('moved', 100, old.id)
+  const legacy = payment('legacy', 200, 'missing')
+  const state = data([old, held], [redirected, legacy])
+  const choices = paymentChoices(state, student, start, redirected)
+  assert.deepEqual(choices.inactive, [old])
+  const receipt = receiptDetails(choices.current, redirected)
+  assert.equal(receipt.source, old)
+  assert.deepEqual(receipt.parts, [{ lesson: held, amount: 100 }])
+  const details = receiptDetails(choices.current, legacy)
+  assert.equal(details.missing, true)
+  assert.equal(details.credit, 200)
+  const updated = applyPayment(state, { ...legacy, note: 'checked' })
+  assert.equal(updated.payments[1].lessonId, legacy.lessonId)
+  assert.deepEqual(updated.lessons, [old, held])
+})
 
 test('Tehran calendar week, Gregorian rollovers, Persian times and mixed digits', () => {
   assert.equal(weekStart('2027-01-01'), start)

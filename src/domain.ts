@@ -132,7 +132,7 @@ export function account(data: Data, id: string) {
   const debt = held.reduce((n, l) => n + due(l), 0)
   const total = payments.reduce((n, p) => n + p.amount, 0)
   const prepaid = lessons.reduce((n, l) => n + (l.status === 'planned' ? (paid.get(l.id) ?? 0) : 0), 0)
-  return { held, payments, lessons, allocated, paid, due, debt, total, credit, prepaid }
+  return { held, payments, lessons, byId, allocated, paid, due, debt, total, credit, prepaid }
 }
 export const statusLabel = {
   held: 'برگزار شد',

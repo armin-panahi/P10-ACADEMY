@@ -474,6 +474,195 @@ test(
   },
 )
 
+const heldTuesday = {
+  ...heldMonday,
+  id: 'tuesday',
+  date: '2026-12-29',
+  time: '16:30',
+  topic: 'حلقه‌ها',
+}
+
+test(
+  'mobile receipt keeps its ID when reassigned and confirmed deletion can be undone after editing',
+  { timeout: 60000 },
+  async (t) => {
+    const seed = weeklySeed([heldMonday, heldTuesday])
+    const { p, serverData } = await preview(t, '4304', seed, '2026-12-30T17:01:00Z')
+    await p.setViewportSize({ width: 360, height: 800 })
+    const openPayments = async () => {
+      await p.getByText(weeklyStudent.name, { exact: true }).click()
+      await click(p, 'پرداخت‌ها')
+    }
+    await openPayments()
+    const dialog = p.locator('dialog')
+    const target = dialog.getByLabel(/بابت/)
+    const amount = dialog.getByLabel(/مبلغ پرداختی/)
+    const day = dialog.getByLabel('روز تاریخ دریافت')
+    const note = dialog.locator('[name=note]')
+    const focus = p.getByLabel('پرداخت‌های یک جلسه')
+    await focus.selectOption(weeklyId)
+    await click(p, 'پرداخت این جلسه')
+    assert.match(await dialog.innerText(), /توابع/)
+    await click(dialog, 'بستن')
+    await focus.selectOption('')
+    await click(p.locator('.profile'), 'ثبت پرداخت')
+    await target.selectOption(weeklyId)
+    await amount.fill('200000')
+    await day.selectOption({ label: '۸' })
+    await note.fill('واریز اول')
+    await saveDialog(p, 'ثبت پرداخت')
+    const [payment] = serverData().payments
+    assert.ok(payment.id)
+    assert.deepEqual(serverData().payments, [
+      {
+        id: payment.id,
+        studentId: weeklyStudent.id,
+        lessonId: weeklyId,
+        date: heldTuesday.date,
+        amount: 200000,
+        note: 'واریز اول',
+      },
+    ])
+    const entry = p.locator('.receipt-entry')
+    const original = await entry.innerText()
+    assert.match(original, /۷ دی/)
+    assert.match(original, /۱۹:۰۰/)
+    assert.match(original, /توابع/)
+    await verifyLayout(p)
+    await entry.getByText('واریز اول', { exact: true }).click()
+    assert.equal(await target.inputValue(), weeklyId)
+    await target.selectOption(heldTuesday.id)
+    await amount.fill('350000')
+    await day.selectOption({ label: '۹' })
+    await note.fill('رسید اصلاح‌شده')
+    await saveDialog(p, 'ذخیره تغییرات')
+    const updated = {
+      ...payment,
+      lessonId: heldTuesday.id,
+      amount: 350000,
+      date: '2026-12-30',
+      note: 'رسید اصلاح‌شده',
+    }
+    assert.deepEqual(serverData(), { ...seed.data, payments: [updated] })
+    const edited = await entry.innerText()
+    assert.match(edited, /۸ دی/)
+    assert.match(edited, /۱۶:۳۰/)
+    assert.match(edited, /حلقه‌ها/)
+    assert.doesNotMatch(edited, /توابع/)
+    await focus.selectOption(heldTuesday.id)
+    await click(p, 'پرداخت این جلسه')
+    assert.equal(await amount.inputValue(), '۳۵۰٬۰۰۰')
+    await click(dialog, 'بستن')
+    const remove = entry.getByRole('button', { name: /حذف پرداخت/ })
+    await remove.click()
+    await dialog.getByText('از ۱٬۰۵۰٬۰۰۰ تومان به ۱٬۴۰۰٬۰۰۰ تومان').waitFor()
+    await dialog.getByText(heldTuesday.topic, { exact: true }).waitFor()
+    await verifyLayout(p)
+    await saveDialog(p, 'انصراف')
+    assert.deepEqual(serverData().payments, [updated])
+    await remove.click()
+    await saveDialog(p, 'تأیید حذف پرداخت')
+    assert.deepEqual(serverData(), seed.data)
+    assert.match(await p.locator('.receipt-balance').innerText(), /۷۰۰٬۰۰۰/)
+    assert.equal(await entry.count(), 0)
+    assert.equal(await p.locator('.profile .stats b').nth(2).innerText(), '۱٬۴۰۰٬۰۰۰ تومان')
+    await click(p.locator('.toast'), 'بازگردانی')
+    await entry.getByText(updated.note, { exact: true }).waitFor()
+    await p.reload()
+    await openPayments()
+    assert.match(await entry.innerText(), /حلقه‌ها/)
+    assert.deepEqual(serverData(), { ...seed.data, payments: [updated] })
+    assert.equal(await p.locator('.profile .stats b').nth(2).innerText(), '۱٬۰۵۰٬۰۰۰ تومان')
+  },
+)
+
+test(
+  'finance filters separate prepayments from a receipt covering two classes with credit left over',
+  { timeout: 60000 },
+  async (t) => {
+    const planned = {
+      ...heldMonday,
+      id: 'a/2026-12-31/19:00',
+      date: '2026-12-31',
+      status: 'planned',
+      topic: '',
+    }
+    const shared = { ...receipt(null), amount: 1700000, date: '2026-12-30', note: 'واریز مشترک' }
+    const prepaid = { ...receipt(planned.id), note: 'پیش‌پرداخت پنجشنبه' }
+    const seed = weeklySeed([heldMonday, heldTuesday, planned], [shared, prepaid])
+    const { p, serverData } = await preview(t, '4305', seed, '2026-12-30T17:01:00Z')
+    await click(p.locator('aside nav'), 'امور مالی')
+    await click(p, 'پرداخت‌ها')
+    const filter = p.getByLabel('نمایش پرداخت‌ها')
+    const rows = p.locator('.receipt-entry')
+    assert.equal(await rows.count(), 2)
+    await filter.selectOption('multiple')
+    const breakdown = await rows.innerText()
+    assert.match(breakdown, /توابع/)
+    assert.match(breakdown, /حلقه‌ها/)
+    assert.match(breakdown, /۳۰۰٬۰۰۰ تومان/)
+    await filter.selectOption('credit')
+    assert.match(await rows.innerText(), /واریز مشترک/)
+    await filter.selectOption('prepaid')
+    assert.match(await rows.innerText(), /۱۰ دی/)
+    assert.match(await rows.innerText(), /پیش‌پرداخت پنجشنبه/)
+    await filter.selectOption('all')
+    await p.getByLabel('جست‌وجوی پرداخت‌ها').fill('۱٬۷۰۰٬۰۰۰')
+    assert.match(await rows.innerText(), /واریز مشترک/)
+    await click(p.locator('aside nav'), 'دانش‌آموزان')
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await click(p, 'پرداخت‌ها')
+    const lesson = p.getByLabel('پرداخت‌های یک جلسه')
+    await lesson.selectOption(heldTuesday.id)
+    assert.match(await rows.innerText(), /واریز مشترک/)
+    await lesson.selectOption(planned.id)
+    assert.match(await rows.innerText(), /پیش‌پرداخت پنجشنبه/)
+    await verifyLayout(p)
+    assert.deepEqual(serverData(), seed.data)
+  },
+)
+
+test(
+  'weekly prepayment rejects extra amounts and a stale deletion cannot erase the updated receipt',
+  { timeout: 60000 },
+  async (t) => {
+    const seed = weeklySeed([heldMonday])
+    const { p, serverData, ctx, base } = await preview(t, '4306', seed, '2026-12-30T17:01:00Z')
+    await p.getByText(weeklyStudent.name, { exact: true }).click()
+    await click(p, 'پرداخت‌ها')
+    await click(p, 'ثبت پرداخت')
+    const dialog = p.locator('dialog')
+    const target = dialog.getByLabel(/بابت/)
+    assert.equal(await target.inputValue(), weeklyId)
+    const next = 'a/2026-12-31/19:00'
+    await target.selectOption(next)
+    const price = dialog.getByLabel(/مبلغ پرداختی/)
+    await price.fill('800000')
+    await click(dialog, 'ثبت پرداخت')
+    await dialog.getByRole('alert').waitFor()
+    assert.deepEqual(serverData(), seed.data)
+    await price.fill('350000')
+    assert.match(await dialog.locator('.receipt-preview').innerText(), /پیش‌پرداخت پنجشنبه/)
+    await saveDialog(p, 'ثبت پرداخت')
+    const saved = serverData()
+    assert.equal(saved.lessons.length, 2)
+    assert.equal(saved.lessons[1].id, next)
+    assert.equal(saved.lessons[1].status, 'planned')
+    assert.equal(saved.payments[0].lessonId, next)
+    const other = await ctx.newPage()
+    await other.goto(base + '/?view=finance')
+    await click(other, 'پرداخت‌ها')
+    await other.locator('.receipt-remove').click()
+    await p.locator('.receipt-edit').click()
+    assert.equal(await target.inputValue(), next)
+    await price.fill('400000')
+    await saveDialog(p, 'ذخیره تغییرات')
+    await click(other.locator('dialog'), 'تأیید حذف پرداخت')
+    await other.locator('dialog [role=alert]').first().waitFor()
+    assert.deepEqual(serverData(), { ...saved, payments: [{ ...saved.payments[0], amount: 400000 }] })
+  },
+)
+
 test(
   'two open student forms preserve both creates and undo removes only the second',
   { timeout: 60000 },

@@ -26,6 +26,7 @@ import type { Data, Student, Lesson, Payment } from './model'
 import { addDays, fa, fullDate, money, nowTime, range, relative, shortDate, today, latin } from './dates'
 import { account, removeStudent, replace, schedule, slotId, statusLabel } from './domain'
 import { finished, LessonHistory } from './LessonHistory'
+import { DeletePayment, PaymentHistory } from './PaymentHistory'
 import { hasNewLessonCollision } from '../server/validate.mjs'
 import { duplicateLessons, previewLessonMerge } from './lesson-duplicates'
 import { Calendar } from './Calendar'
@@ -63,6 +64,7 @@ type Dialog =
   | { kind: 'access'; s: Student }
   | { kind: 'student'; s?: Student }
   | { kind: 'payment'; s?: Student; p?: Payment; target?: Lesson }
+  | { kind: 'deletePayment'; s: Student; p: Payment }
   | { kind: 'lesson'; s?: Student; l?: Lesson; day?: string; quick?: boolean }
   | { kind: 'deleteLesson'; s: Student; l: Lesson }
   | { kind: 'duplicate'; s: Student; slot: string }
@@ -385,31 +387,18 @@ export default function Panel({
       </section>
     )
   }
-  function paymentRow(p: Payment) {
-    const s = people.get(p.studentId)!
-    const rows = ledger(s).allocated.get(p.id) ?? []
-    const rest = p.amount - rows.reduce((v, r) => v + r.amount, 0)
+  function paymentHistory(payments: Payment[]) {
     return (
-      <button
-        key={p.id}
-        className="row payment"
-        disabled={s.archived}
-        onClick={() => open({ kind: 'payment', s, p })}
-      >
-        <span>
-          <b>{student ? fullDate(p.date) : s.name}</b>
-          {!student && <small>{fullDate(p.date)}</small>}
-          {rows.map(({ lesson: l, amount }) => (
-            <small key={l.id}>
-              {l.status === 'planned' ? 'پیش‌پرداخت' : 'جلسه'} {shortDate(l.date)}، {fa(l.time)} ·{' '}
-              {money(amount)}
-            </small>
-          ))}
-          {rest > 0 && <small>اعتبار باقی‌مانده {money(rest)}</small>}
-          {p.note && <small>{p.note}</small>}
-        </span>
-        <b className="success">{money(p.amount)}</b>
-      </button>
+      <PaymentHistory
+        key={student?.id ?? 'finance'}
+        payments={payments}
+        people={people}
+        accounts={accounts}
+        profile={student}
+        pay={(target) => open({ kind: 'payment', s: student, target })}
+        edit={(p) => open({ kind: 'payment', s: people.get(p.studentId), p })}
+        remove={(p) => open({ kind: 'deletePayment', s: people.get(p.studentId)!, p })}
+      />
     )
   }
   function tabs(labels: string[]) {
@@ -444,8 +433,7 @@ export default function Panel({
           ) : (
             <Empty>بدهی پرداخت‌نشده‌ای ندارید.</Empty>
           ))}
-        {tab === 1 &&
-          (payments.length ? payments.map(paymentRow) : <Empty>پرداختی ثبت نشده است.</Empty>)}
+        {tab === 1 && paymentHistory(payments)}
         {tab === 2 &&
           (cards.length ? (
             cards.map((s) => (
@@ -584,12 +572,7 @@ export default function Panel({
               pay={(target) => open({ kind: 'payment', s, target })}
             />
           )}
-          {tab === 1 &&
-            (a.payments.length ? (
-              [...a.payments].reverse().map(paymentRow)
-            ) : (
-              <Empty>پرداختی ثبت نشده است.</Empty>
-            ))}
+          {tab === 1 && paymentHistory([...a.payments].reverse())}
           {tab === 3 && (
             <div className="info">
               <span>
@@ -809,10 +792,25 @@ export default function Panel({
           remove={(l) => open({ kind: 'deleteLesson', s, l })}
         />,
       )
+    if (m.kind === 'deletePayment')
+      return wrap(
+        'حذف پرداخت',
+        <DeletePayment
+          {...props}
+          payment={m.p}
+          cancel={close}
+          save={(next) => commit(next, 'پرداخت حذف شد', true)}
+        />,
+      )
     if (m.kind === 'payment')
       return wrap(
         m.target ? 'پرداخت این جلسه' : m.p ? 'ویرایش پرداخت' : 'ثبت پرداخت',
-        <PaymentForm {...props} payment={m.p} forLesson={m.target} />,
+        <PaymentForm
+          {...props}
+          payment={m.p}
+          forLesson={m.target}
+          remove={(p) => open({ kind: 'deletePayment', s, p })}
+        />,
       )
     const remove = m.kind === 'remove',
       archive = m.kind === 'archive'

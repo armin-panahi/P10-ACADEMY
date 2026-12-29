@@ -1,0 +1,213 @@
+.receipt-history {
+  container-type: inline-size;
+}
+.receipt-filter,
+.receipt-entry,
+.receipt-heading,
+.receipt-parts > span,
+.receipt-impact > span {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+}
+.receipt-filter {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.receipt-balance {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.receipt-balance .primary {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.receipt-filter > select:first-child {
+  width: auto;
+  max-width: 100%;
+  font-weight: 600;
+}
+.receipt-filter > :nth-child(2) {
+  flex: 1 1 265px;
+  max-width: 360px;
+}
+.receipt-entry {
+  align-items: start;
+  gap: 6px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.receipt-entry .receipt-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px 10px 10px;
+  border-radius: 12px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.receipt-heading {
+  flex-wrap: wrap;
+  font-size: 15px;
+  min-height: 38px;
+}
+.receipt-heading .success {
+  margin-inline-start: auto;
+  font-size: 17px;
+}
+.receipt-heading .link {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 10px;
+  gap: 6px;
+}
+.receipt-heading .link svg {
+  width: 15px;
+}
+.receipt-entry .receipt-remove {
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+.receipt-entry .receipt-remove:hover {
+  color: #be3943;
+  background: #ffe9e8;
+}
+.receipt-remove svg {
+  width: 18px;
+}
+.receipt-parts {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.8;
+  gap: 6px;
+}
+.receipt-parts > span {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  padding: 7px 12px;
+  border-radius: 9px;
+}
+.receipt-parts .receipt-match {
+  background: var(--cream);
+}
+.receipt-parts > span > span {
+  flex: 1 1 min(225px, calc(100% - 24px));
+  min-width: 0;
+}
+.receipt-parts svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.receipt-parts b {
+  margin-inline-start: auto;
+  font-weight: 650;
+}
+.receipt-parts small,
+.receipt-note {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.receipt-note {
+  padding-inline: 5px;
+}
+.receipt-preview,
+.receipt-impact {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.receipt-impact {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.receipt-impact > span {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.receipt-form {
+  gap: 12px;
+}
+.receipt-form .receipt-heading {
+  justify-content: space-between;
+  min-height: 0;
+}
+.receipt-form .danger {
+  align-self: center;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .receipt-form,
+  .receipt-preview {
+    min-width: 0;
+  }
+  .receipt-impact .debt {
+    text-wrap: pretty;
+  }
+}
+@container (max-width: 620px) {
+  .receipt-filter > :nth-child(2) {
+    max-width: none;
+  }
+  .receipt-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 0;
+  }
+  .receipt-entry .receipt-edit {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    padding-inline: 0;
+  }
+  .receipt-entry .receipt-remove {
+    grid-row: 1;
+    grid-column: 2;
+    z-index: 1;
+  }
+  .receipt-heading {
+    gap: 2px 8px;
+  }
+  .receipt-edit:not(:disabled) .receipt-heading {
+    padding-inline-end: 48px;
+  }
+  .receipt-heading > b:first-child {
+    flex-basis: 100%;
+  }
+  .receipt-heading .link {
+    margin-inline-start: auto;
+  }
+  .receipt-heading .success {
+    font-size: 16px;
+    margin-inline-start: 0;
+  }
+}
+@container (max-width: 450px) {
+  .receipt-filter > select:first-child {
+    width: 100%;
+  }
+  .receipt-heading > span:first-of-type {
+    flex-basis: 100%;
+  }
+  .receipt-heading .link {
+    min-height: 30px;
+  }
+  .receipt-heading {
+    font-size: 14px;
+  }
+  .receipt-parts > span {
+    padding-inline: 8px;
+  }
+}

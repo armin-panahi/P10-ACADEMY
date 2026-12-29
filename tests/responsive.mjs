@@ -146,6 +146,13 @@ export async function verifyResponsive({ p, base, browser }) {
     assert.ok(reachable, name + ' close button should remain reachable after scrolling')
     await close()
   }
+  await click(p, 'پرداخت‌ها')
+  await check(p, 'profile receipts')
+  await p.locator('.receipt-edit').first().click()
+  await check(p, 'edit receipt', compact)
+  await click(dialog, 'حذف پرداخت')
+  await check(p, 'delete receipt', compact)
+  await click(dialog, 'انصراف')
   await click(p, 'آموزش')
   await check(p, 'learning')
   await click(p, 'ویرایش مسیر')
@@ -163,6 +170,8 @@ export async function verifyResponsive({ p, base, browser }) {
   }
   await nav('امور مالی')
   await check(p, 'debt', compact)
+  await click(p, 'پرداخت‌ها')
+  await check(p, 'finance receipts', compact)
   await click(p, 'گزارش‌ها')
   await check(p, 'reports')
   await nav('دوره‌ها')
@@ -205,6 +214,7 @@ export async function verifyResponsive({ p, base, browser }) {
     for (const tab of ['خانه', 'کلاس‌ها', 'تکالیف', 'پیشرفت', 'مالی', 'دوره‌ها']) {
       await page.locator('.sp-nav').getByRole('button', { name: tab, exact: true }).tap()
       if (tab === 'دوره‌ها') await page.getByText('هنوز دوره‌ای نداری').waitFor()
+      if (tab === 'مالی') await page.locator('.sp-receipt summary').first().tap()
       await check(page, 'portal ' + tab)
     }
   } finally {

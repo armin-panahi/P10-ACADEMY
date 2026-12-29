@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { ChevronDown, Pencil, Trash2 } from 'lucide-react'
 import type { Data, Lesson, Payment, Student } from './model'
 import { account, newLesson, removeLesson, replace, schedule, slotId, statusLabel } from './domain'
-import { addDays, amount, fa, fullDate, latin, money, nowTime, range, today } from './dates'
+import { amount, fa, fullDate, latin, money, nowTime, range, today } from './dates'
+import { applyPayment, paymentChoices, receiptDetails } from './payments'
+import { PaymentImpact, ReceiptBreakdown } from './PaymentHistory'
 import { blocksTime, conflicts } from './calendar-helpers'
 import { duplicateLessons } from './lesson-duplicates'
 import { DateField } from './DateField'
@@ -415,70 +417,75 @@ export function PaymentForm({
   payment: p,
   forLesson,
   save,
+  remove,
   busy,
-}: Props & { payment?: Payment; forLesson?: Lesson }) {
+}: Props & { payment?: Payment; forLesson?: Lesson; remove: (payment: Payment) => void }) {
   const [id] = useState(() => p?.id ?? crypto.randomUUID())
-  const [target, setTarget] = useState(p?.lessonId ?? forLesson?.id ?? '')
-  const [date, setDate] = useState(p?.date ?? today())
+  const day = today()
+  const choices = useMemo(() => paymentChoices(data, s, day, p), [data, s, day, p])
+  const { current, available, options, needsReview } = choices
+  const [target, setTarget] = useState(() =>
+    p ? (p.lessonId ?? '') : ((forLesson ?? choices.suggested)?.id ?? ''),
+  )
+  const selected = options.get(target)
+  const defaultValue = (l?: Lesson) =>
+    (l ? available(l) : needsReview ? '' : current.debt || s.fee || '').toLocaleString('fa-IR')
+  const [date, setDate] = useState(p?.date ?? day)
+  const [value, setValue] = useState(() =>
+    p ? p.amount.toLocaleString('fa-IR') : defaultValue(selected),
+  )
   const [error, setError] = useState('')
-  const [confirm, setConfirm] = useState(false)
-  const existing = data.payments.filter((v) => v.id !== p?.id)
-  const a = account({ ...data, payments: existing }, s.id)
-  // An old double charge can overstate the balance. Don't suggest that
-  // number as the payment amount before the teacher has reviewed it.
-  const needsReview = !p && !forLesson && duplicateLessons(a.lessons).length > 0
-  const suggested = forLesson ? a.due(forLesson) : needsReview ? '' : a.debt || s.fee || ''
-  const [value, setValue] = useState((p?.amount ?? suggested).toLocaleString('fa-IR'))
-  const options = new Map<string, Lesson>()
-  const allocation = (l?: Lesson) =>
-    l
-      ? fullDate(l.date) + ' · ' + fa(l.time) + ' · ' + statusLabel[l.status]
-      : 'تسویه قدیمی‌ترین بدهی‌ها و اعتبار برای آینده'
-  const candidates = forLesson
-    ? a.held.filter((l) => l.id === forLesson.id)
-    : [...a.held, ...schedule(data, today(), addDays(today(), 55)), ...a.lessons]
-  for (const l of candidates) {
-    if (
-      l.studentId === s.id &&
-      (l.id === p?.lessonId || (['held', 'planned'].includes(l.status) && a.due(l)))
-    )
-      options.set(l.id, l)
+  const text = (l: Lesson) =>
+    fullDate(l.date) +
+    ' · ' +
+    fa(l.time) +
+    ' · ' +
+    (l.status === 'planned' ? 'پیش‌پرداخت' : statusLabel[l.status])
+  const automatic = 'تسویه خودکار از قدیمی‌ترین بدهی و سپس اعتبار'
+  const missing = 'جلسهٔ قبلی در دسترس نیست'
+  const price = amount(value)
+  const valid = validNumber(price) && price > 0
+  const previous = p && p.lessonId === target
+  // Existing automatic receipts can move when an explicit receipt is removed.
+  // Never block a note correction or a reduction of an older, larger payment.
+  const allowed = selected ? Math.max(available(selected), previous ? p.amount : 0) : 0
+  const tooMuch = selected && blocksTime(selected) && price > allowed
+  const draft: Payment = {
+    id,
+    amount: price,
+    studentId: s.id,
+    lessonId: target || null,
+    date,
+    note: p?.note ?? '',
   }
+  const next = valid && !tooMuch ? applyPayment(data, draft, selected) : undefined
+  const after = next && account(next, s.id)
+  const preview = after && receiptDetails(after, draft)
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
-    if (!validNumber(amount(value)) || !amount(value))
-      return setError('مبلغ پرداختی باید عددی مثبت باشد.')
+    if (!valid) return setError('مبلغ پرداختی باید عددی مثبت و حداکثر یک تریلیون تومان باشد.')
     if (date > today()) return setError('تاریخ دریافت نمی‌تواند در آینده باشد.')
-    if (forLesson && (!options.has(target) || amount(value) > a.due(forLesson)))
-      return setError('مبلغ پرداختی نمی‌تواند بیشتر از ماندهٔ این جلسه باشد.')
+    if (target && !selected && !previous) return setError('جلسه در دسترس نیست. دوباره انتخاب کنید.')
+    if (!next || tooMuch)
+      return setError(
+        forLesson
+          ? 'مبلغ پرداختی نمی‌تواند بیشتر از ماندهٔ این جلسه باشد.'
+          : 'مبلغ از ماندهٔ این جلسه بیشتر است. برای پرداخت چند جلسه یا ذخیرهٔ اعتبار، «تسویه خودکار» را انتخاب کنید.',
+      )
     const note = String(new FormData(e.currentTarget).get('note') ?? '').trim()
-    const payment = {
-      id,
-      amount: amount(value),
-      studentId: s.id,
-      lessonId: target || null,
-      date,
-      note,
-    }
-    const l = options.get(target)
     save(
-      {
-        ...data,
-        payments: p
-          ? data.payments.map((row) => (row.id === id ? payment : row))
-          : [...existing, payment],
-        lessons: l && !data.lessons.some((row) => row.id === l.id) ? [...data.lessons, l] : data.lessons,
-      },
-      'پرداخت ذخیره شد',
+      applyPayment(data, { ...draft, note }, selected),
+      p ? 'تغییرات پرداخت ذخیره شد' : 'پرداخت ذخیره شد',
     )
   }
   return (
-    <form className="stack" onSubmit={submit} inert={busy}>
-      <strong>
-        {s.name} · بدهی فعلی {money(account(data, s.id).debt)}
-      </strong>
-      {needsReview && (
+    <form className="stack receipt-form" onSubmit={submit} inert={busy} onChange={() => setError('')}>
+      <div className="receipt-heading">
+        <strong>{s.name}</strong>
+        <small>بدهی فعلی {money(current.debt)}</small>
+      </div>
+      {needsReview && !p && !forLesson && (
         <p className="warning">
           ممکن است بدهی به دلیل تکرار جلسه بیشتر از مبلغ واقعی باشد. پیش از تسویه، بخش «جلسات» پرونده را
           بررسی کنید.
@@ -490,8 +497,9 @@ export function PaymentForm({
             <b>
               {fullDate(forLesson.date)} · {range(forLesson)}
             </b>
+            {forLesson.topic && <small>{forLesson.topic}</small>}
             <small>
-              شهریه {money(forLesson.fee)} · ماندهٔ جلسه {money(a.due(forLesson))}
+              شهریه {money(forLesson.fee)} · ماندهٔ جلسه {money(current.due(forLesson))}
             </small>
           </div>
         </div>
@@ -503,49 +511,70 @@ export function PaymentForm({
               value={target}
               onChange={(e) => {
                 const v = e.target.value
-                setTarget(v)
                 const l = options.get(v)
-                if (!p) setValue((l ? a.due(l) : suggested).toLocaleString('fa-IR'))
+                setTarget(v)
+                if (!p && (!value || value === defaultValue(selected))) setValue(defaultValue(l))
               }}
             >
-              <option value="">{allocation()}</option>
-              {[...options.values()].map((l) => (
-                <option key={l.id} value={l.id}>
-                  {allocation(l)}
-                </option>
-              ))}
+              <option value="">{automatic}</option>
+              {p?.lessonId && !options.has(p.lessonId) && <option value={p.lessonId}>{missing}</option>}
+              {[
+                { label: 'جلسات برگزارشده', rows: choices.held },
+                { label: 'پیش‌پرداخت جلسات برنامه‌ریزی‌شده', rows: choices.planned },
+                { label: 'جلسهٔ اولیه', rows: choices.inactive },
+              ].map(
+                ({ label, rows }) =>
+                  rows.length > 0 && (
+                    <optgroup key={label} label={label}>
+                      {rows.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {text(l)}
+                          {!p && ' · ' + money(available(l))}
+                          {l.topic && ' · ' + l.topic.slice(0, 40)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ),
+              )}
             </select>
             <span aria-hidden="true">
-              {allocation(options.get(target))}
+              {selected ? text(selected) : target ? missing : automatic}
               <ChevronDown />
             </span>
           </span>
         </label>
       )}
       <Toman label="مبلغ پرداختی" value={value} set={setValue} />
-      {forLesson && amount(value) < a.due(forLesson) && (
-        <small>ماندهٔ این جلسه پس از پرداخت · {money(a.due(forLesson) - amount(value))}</small>
-      )}
-      <DateField label="تاریخ دریافت" value={date} onChange={setDate} />
+      {forLesson && after && <small>ماندهٔ این جلسه پس از پرداخت · {money(after.due(forLesson))}</small>}
+      <DateField
+        label="تاریخ دریافت"
+        value={date}
+        onChange={(date) => {
+          setError('')
+          setDate(date)
+        }}
+      />
       <label>
         یادداشت
-        <input maxLength={500} name="note" defaultValue={p?.note} />
+        <input maxLength={Math.max(500, p?.note.length ?? 0)} name="note" defaultValue={p?.note} />
       </label>
+      {!forLesson && after && preview && (
+        <div className="receipt-preview" aria-live="polite">
+          <b>جزئیات پرداخت</b>
+          <ReceiptBreakdown receipt={preview} />
+          {selected && blocksTime(selected) && after.due(selected) > 0 && (
+            <small>ماندهٔ این جلسه پس از پرداخت · {money(after.due(selected))}</small>
+          )}
+          {p && <PaymentImpact before={current} after={after} />}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="primary">
         {p ? 'ذخیره تغییرات' : 'ثبت پرداخت'}
       </button>
       {p && (
-        <button
-          className="danger secondary"
-          disabled={busy}
-          type="button"
-          onClick={() =>
-            confirm ? save({ ...data, payments: existing }, 'پرداخت حذف شد') : setConfirm(true)
-          }
-        >
-          <Trash2 />
-          {confirm ? 'تأیید حذف پرداخت و محاسبه مجدد مانده' : 'حذف پرداخت'}
+        <button className="link danger" disabled={busy} type="button" onClick={() => remove(p)}>
+          <Trash2 /> حذف پرداخت
         </button>
       )}
     </form>
