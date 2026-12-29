@@ -6,6 +6,7 @@ import {
   FileUp,
   FolderSync,
   History,
+  Inbox,
   MonitorOff,
   ShieldCheck,
   Sun,
@@ -26,6 +27,7 @@ import { requestReminder, reminderPreference } from './reminders'
 import { setTheme, usePwa } from './install'
 import { OfflineSettings, InstallGuide } from './Pwa'
 import { OfflineComparison } from './OfflineComparison'
+import { EnrollmentRequests } from './EnrollmentRequests'
 import type { Device } from './useAcademy'
 
 export type SecurityAction = 'password' | 'revoke' | 'restore' | 'enable2fa' | 'disable2fa'
@@ -34,7 +36,7 @@ export type SecurityProps = {
   secure: (action: SecurityAction, payload: object) => Promise<boolean>
 }
 type Auto = { dir: FileSystemDirectoryHandle; key: BackupKey; session: string }
-type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install' | 'offline'
+type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install' | 'offline' | 'requests'
 type Props = SecurityProps & {
   device: Device
   startOffline: boolean
@@ -84,6 +86,7 @@ const titles = {
   auto: 'پشتیبان‌گیری خودکار',
   install: 'نصب و به‌روزرسانی',
   offline: 'دسترسی آفلاین',
+  requests: 'درخواست‌های عضویت',
 }
 const picker = (
   window as Window & {
@@ -126,6 +129,7 @@ export function Settings({
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (mode === 'main' || mode === 'install' || mode === 'offline' || mode === 'requests') return
     const form = new FormData(e.currentTarget)
     const field = (n: string) => String(form.get(n) ?? '')
     clear()
@@ -152,7 +156,7 @@ export function Settings({
         const file = form.get('file')
         if (!(file instanceof File)) throw new Error('فایل پشتیبان را انتخاب کنید.')
         setPreview(await readBackup(file, password))
-      } else if (mode !== 'main' && mode !== 'install' && mode !== 'offline' && mode !== 'auto') {
+      } else if (mode !== 'auto') {
         if (
           mode === 'password' &&
           (field('newPassword') === field('currentPassword') || !field('newPassword').trim())
@@ -218,6 +222,7 @@ export function Settings({
     <Modal title={titles[mode]} close={close} error={problem || error} busy={busy || wait}>
       {mode === 'main' ? (
         <div className="options">
+          {item('requests', Inbox)}
           <button
             className="option"
             onClick={() => {
@@ -294,7 +299,13 @@ export function Settings({
             <ArrowRight />
             بازگشت به تنظیمات
           </button>
-          {mode === 'install' ? (
+          {mode === 'requests' ? (
+            device.disconnected || !pwa.online ? (
+              <p>برای مشاهدهٔ درخواست‌های عضویت، اتصال به اینترنت و وضعیت همگام‌سازی پنل را بررسی کنید.</p>
+            ) : (
+              <EnrollmentRequests busy={busy || wait} setWait={setWait} />
+            )
+          ) : mode === 'install' ? (
             <InstallGuide busy={busy} />
           ) : mode === 'offline' ? (
             <>

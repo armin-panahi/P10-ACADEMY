@@ -16,7 +16,7 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   cpSync(new URL('../public/', import.meta.url), dir, { recursive: true })
   mkdirSync(join(dir, 'assets'))
-  for (const file of ['index.html', ...emitted]) writeFileSync(join(dir, file), 'static')
+  for (const file of ['index.html', 'panel.html', ...emitted]) writeFileSync(join(dir, file), 'static')
   return (html = 'v1') => {
     writeFileSync(join(dir, 'index.html'), html)
     writeWorker(dir, [...emitted, 'api/academy.js', 'assets/index.js.map', 'private.json'])
@@ -76,6 +76,9 @@ test('only revisioned static files are precached, including lazy chunks and font
   await fire('install')
   for (const file of [
     ...emitted,
+    'panel.html',
+    'mascot.webp',
+    'courses.webp',
     'manifest.webmanifest',
     'student.webmanifest',
     'icon-maskable-512.png',
@@ -110,18 +113,31 @@ test('offline shortcuts use the shell; API, writes and unknown URLs always bypas
       },
     })
   }
+  for (const url of ['/', '/index.html', '/?utm_source=link']) {
+    assert.equal(await request(url, { mode: 'navigate' }), origin + '/')
+  }
   for (const url of [
-    '/',
-    '/index.html',
+    '/?view=teacher',
+    '/panel.html',
+    '/index.html?view=student',
+    '/?view=archive',
+    '/?view=courses',
     '/?view=calendar',
     '/?view=students',
     '/?view=finance',
     '/?view=student',
   ]) {
-    assert.equal(await request(url, { mode: 'navigate' }), origin + '/')
+    assert.equal(await request(url, { mode: 'navigate' }), origin + '/panel.html')
   }
   for (const file of emitted) assert.equal(await request(file), origin + '/' + file)
-  for (const url of ['/api/academy', '/api/academy?reset', '/missing', 'https://other.example/']) {
+  for (const url of [
+    '/api/academy',
+    '/api/academy?reset',
+    '/api/requests',
+    '/api/video?view=student',
+    '/missing',
+    'https://other.example/',
+  ]) {
     assert.equal(request(url, { mode: 'navigate' }), undefined)
   }
   assert.equal(request('/', { method: 'POST' }), undefined)
@@ -145,6 +161,10 @@ test('updates wait for consent, clear only obsolete P10 shell caches and claim c
 test('reminders open the calendar or focus the existing app without navigating away', async (t) => {
   const { fire, tabs, calls } = run(fixture(t)())
   const notification = { close: () => calls.push('close') }
+  tabs.push({
+    url: origin + '/',
+    focus: () => assert.fail('teacher reminders must not hijack the public home page'),
+  })
   tabs.push({
     url: origin + '/?view=student',
     focus: () => assert.fail('teacher reminders must never focus a student portal'),

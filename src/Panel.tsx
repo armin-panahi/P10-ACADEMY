@@ -64,7 +64,7 @@ const nav = [
   ['بایگانی', Archive],
   ['دوره‌ها', ListVideo],
 ] as const
-const views = ['', 'students', 'calendar', 'finance', '', 'courses']
+const views = ['teacher', 'students', 'calendar', 'finance', 'archive', 'courses']
 const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
 type Dialog =
   | { kind: 'access'; s: Student }
@@ -192,9 +192,7 @@ export default function Panel({
   })
   useEffect(() => {
     const url = new URL(location.href)
-    const view = views[page]
-    if (view) url.searchParams.set('view', view)
-    else url.searchParams.delete('view')
+    url.searchParams.set('view', views[page] ?? 'teacher')
     history.replaceState(null, '', url)
   }, [page])
   function close() {

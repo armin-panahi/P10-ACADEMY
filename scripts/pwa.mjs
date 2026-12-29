@@ -6,6 +6,7 @@ import { join } from 'node:path'
 // user exports, source maps and build leftovers must never enter the shell.
 const publicFiles = [
   'index.html',
+  'panel.html',
   'manifest.webmanifest',
   'student.webmanifest',
   'apple-touch-icon.png',
@@ -17,7 +18,22 @@ const publicFiles = [
   'p10-logo-reverse.svg',
   'favicon.ico',
   'classroom.webp',
+  'mascot.webp',
+  'courses.webp',
 ]
+
+// Match the production view rewrite before Vite resolves the public index.
+export function routePages(req, res, next) {
+  const url = new URL(req.url, 'http://localhost')
+  if ((url.pathname === '/' || url.pathname === '/index.html') && url.searchParams.has('view')) {
+    url.pathname = '/panel.html'
+    req.url = url.pathname + url.search
+  }
+  if (url.pathname === '/panel.html' || url.pathname.startsWith('/api/')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+  }
+  next()
+}
 
 export function writeWorker(directory, emittedFiles) {
   const bundles = emittedFiles.filter((file) =>

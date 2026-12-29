@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadEnv, preview } from 'vite'
+import { routePages } from './pwa.mjs'
 
 // Both modes run on loopback. Only an explicit --local uses the everyday data file.
 if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
@@ -31,8 +32,9 @@ if (!values.local) {
 }
 const { default: api } = await import('../api/academy.js')
 const { default: video } = await import('../api/video.js')
-const { headers } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
-const common = headers.find((rule) => rule.source === '/(.*)').headers
+const { default: requests } = await import('../api/requests.js')
+const { routes } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+const common = routes.find((rule) => rule.src === '/(.*)').headers
 
 const server = await preview({
   mode: 'development',
@@ -42,14 +44,16 @@ const server = await preview({
     cors: false,
     port,
     strictPort: true,
-    headers: Object.fromEntries(common.map(({ key, value }) => [key, value])),
+    headers: common,
   },
   plugins: [
     {
       name: 'p10-preview-api',
       configurePreviewServer(server) {
+        server.middlewares.use(routePages)
         server.middlewares.use('/api/academy', api)
         server.middlewares.use('/api/video', video)
+        server.middlewares.use('/api/requests', requests)
       },
     },
   ],

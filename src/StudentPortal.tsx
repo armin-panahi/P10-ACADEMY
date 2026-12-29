@@ -179,8 +179,11 @@ export default function StudentPortal() {
               <small>اگر کدت را گم کردی، از مدرس کد جدید بگیر.</small>
             </form>
           )}
-          <a href="/" className="link student-entry">
+          <a href="/?view=teacher" className="link student-entry">
             <ArrowRight /> ورود مدرس
+          </a>
+          <a className="link" href="/#top">
+            <Home /> صفحهٔ اصلی آکادمی
           </a>
         </div>
       </article>

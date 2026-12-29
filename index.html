@@ -2,23 +2,345 @@
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#fcfbf9" />
-    <meta name="application-name" content="P10 Academy" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="P10 Academy" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="robots" content="noindex,nofollow" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/x-icon" sizes="16x16 24x24 32x32 48x48" href="/favicon.ico" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/p10-mark.svg" />
-    <meta name="description" content="P10 ACADEMY — مدیریت کلاس‌های خصوصی برنامه‌نویسی" />
-    <title>P10 ACADEMY | مدیریت آکادمی</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>پی‌تن آکادمی | آموزش برنامه‌نویسی پایتون و طراحی وب</title>
+    <meta
+      name="description"
+      content="کلاس‌های خصوصی برنامه‌نویسی پی‌تن آکادمی و معرفی دوره‌های آیندهٔ پایتون، طراحی وب، جاوااسکریپت و ابزارهای توسعه. درخواست عضویت و ورود به پنل دانش‌آموز."
+    />
+    <link rel="canonical" href="https://p10academy.ir/" />
+    <meta property="og:url" content="https://p10academy.ir/" />
+    <meta property="og:locale" content="fa_IR" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="P10 Academy" />
+    <meta property="og:title" content="پی‌تن آکادمی | آموزش برنامه‌نویسی" />
+    <meta
+      property="og:description"
+      content="دوره‌های آینده را ببینید، درخواست عضویت بدهید یا وارد پنل دانش‌آموز شوید."
+    />
+    <meta property="og:image" content="https://p10academy.ir/mascot.webp" />
+    <meta property="og:image:alt" content="رایانهٔ زرد، شخصیت پی‌تن آکادمی" />
+    <link rel="icon" href="/p10-mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/landing.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://p10academy.ir/#website",
+            "name": "پی‌تن آکادمی",
+            "alternateName": "P10 Academy",
+            "url": "https://p10academy.ir/",
+            "inLanguage": "fa-IR",
+            "publisher": { "@id": "https://p10academy.ir/#academy" }
+          },
+          {
+            "@type": "EducationalOrganization",
+            "@id": "https://p10academy.ir/#academy",
+            "name": "پی‌تن آکادمی",
+            "alternateName": "P10 Academy",
+            "url": "https://p10academy.ir/",
+            "logo": "https://p10academy.ir/icon-512.png"
+          }
+        ]
+      }
+    </script>
+    <script type="module" src="/src/landing.ts"></script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body id="top">
+    <a class="skip" href="#content">پرش به محتوای اصلی</a>
+    <header class="mast">
+      <div class="wrap bar">
+        <button class="menu" aria-label="فهرست" aria-expanded="false" aria-controls="links">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 5h18M3 12h18M3 19h18" />
+          </svg>
+        </button>
+        <a href="#top" class="brand"
+          ><img src="/p10-logo.svg" alt="پی‌تن آکادمی" width="130" height="45"
+        /></a>
+        <nav id="links" aria-label="بخش‌های آکادمی">
+          <a href="#courses">دوره‌ها</a><a href="#about">دربارهٔ ما</a><a href="#faq">سؤالات متداول</a>
+        </nav>
+        <div class="actions">
+          <a href="/?view=student" data-login
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="7" r="4" />
+              <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></svg
+            >ورود</a
+          >
+          <button class="btn navy" data-signup>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="9" cy="7" r="4" />
+              <path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m1-12h6m-3 3V6" /></svg
+            >ثبت‌نام
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="content">
+      <section class="wrap hero" aria-labelledby="heading">
+        <div>
+          <h1 id="heading">
+            برنامه‌نویسی رو<br />با
+            <span
+              >ساختن<svg aria-hidden="true" viewBox="0 0 190 22" preserveAspectRatio="none">
+                <path
+                  fill="#ffb524"
+                  d="M1 15C46 0 149 -3 187 9L175 9L189 13Q115 3 6 21Q-1 22 1 15Z"
+                /></svg
+            ></span>
+            یاد بگیر
+          </h1>
+          <p>
+            توی کلاس‌های خصوصی پی‌تن آکادمی، از اولین خط کد تا ساخت پروژهٔ خودت، قدم‌به‌قدم با مدرس تمرین
+            می‌کنی.
+          </p>
+          <div class="actions">
+            <a class="btn yellow" href="#courses"
+              >مشاهدهٔ دوره‌ها
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M20 12H4m7-7-7 7 7 7" /></svg
+            ></a>
+            <a href="/?view=student"
+              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="7" r="4" />
+                <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></svg
+              >ورود دانش‌آموز</a
+            >
+          </div>
+        </div>
+        <img class="mascot" src="/mascot.webp" width="1152" height="864" alt="" fetchpriority="high" />
+      </section>
+      <section class="catalog" id="courses" aria-labelledby="catalog-title">
+        <div class="wrap">
+          <div class="catalog-head">
+            <h2 id="catalog-title">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="4" y="4" width="16" height="13" rx="2" />
+                <path d="M2 17h20v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" /></svg
+              >دوره‌های آموزشی
+            </h2>
+            <label class="search"
+              ><input
+                type="search"
+                id="search"
+                aria-label="جست‌وجوی دوره"
+                placeholder="جست‌وجوی دوره…"
+                maxlength="80" /><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="10.5" cy="10.5" r="7.5" />
+                <path d="m16 16 5 5" /></svg
+            ></label>
+          </div>
+          <div class="filters" role="group" aria-label="دسته‌بندی دوره‌ها">
+            <button aria-pressed="true" data-group="">همهٔ دوره‌ها</button>
+            <button aria-pressed="false" data-group="پایتون">پایتون</button>
+            <button aria-pressed="false" data-group="فرانت‌اند">فرانت‌اند</button>
+            <button aria-pressed="false" data-group="بک‌اند">بک‌اند</button>
+            <button aria-pressed="false" data-group="ابزارهای توسعه">ابزارهای توسعه</button>
+          </div>
+          <p class="sr" id="hits" role="status"></p>
+          <div class="catalog-grid">
+            <article data-category="پایتون" data-terms="python برنامه نویسی پایتون">
+              <div class="art python" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3>
+                  <button data-signup data-course="برنامه‌نویسی پایتون">برنامه‌نویسی پایتون</button>
+                </h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+            <article data-category="فرانت‌اند" data-terms="html5 css3 اچ تی ام ال سی اس اس">
+              <div class="art html" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3>
+                  <button data-signup data-course="طراحی وب با HTML و CSS">
+                    طراحی وب با HTML و CSS
+                  </button>
+                </h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+            <article data-category="فرانت‌اند" data-terms="javascript js جاوا اسکریپت">
+              <div class="art js" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3>
+                  <button data-signup data-course="برنامه‌نویسی جاوااسکریپت">
+                    برنامه‌نویسی جاوااسکریپت
+                  </button>
+                </h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+            <article data-category="فرانت‌اند" data-terms="ری اکت ری‌اکت reactjs">
+              <div class="art react" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3><button data-signup data-course="توسعهٔ وب با React">توسعهٔ وب با React</button></h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+            <article data-category="بک‌اند" data-terms="بانک اطلاعاتی دیتابیس اس کیو ال database">
+              <div class="art db" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3><button data-signup data-course="پایگاه داده و SQL">پایگاه داده و SQL</button></h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+            <article data-category="ابزارهای توسعه" data-terms="گیت گیت‌هاب github terminal">
+              <div class="art git" aria-hidden="true"></div>
+              <div class="course-info">
+                <h3><button data-signup data-course="کنترل نسخه با Git">کنترل نسخه با Git</button></h3>
+                <span class="soon">به‌زودی</span>
+              </div>
+            </article>
+          </div>
+          <div class="empty" hidden>
+            <p>دوره‌ای با این مشخصات پیدا نشد.</p>
+            <button id="reset">نمایش همهٔ دوره‌ها</button>
+          </div>
+          <noscript>برای جست‌وجو و ثبت درخواست، جاوااسکریپت مرورگر را فعال کنید.</noscript>
+        </div>
+      </section>
+      <div class="wrap intro">
+        <section id="about">
+          <h2>دربارهٔ پی‌تن آکادمی</h2>
+          <p>
+            در پی‌تن آکادمی برنامه‌نویسی را با کلاس‌های خصوصی و تمرین عملی یاد می‌گیری. برنامهٔ کلاس‌ها،
+            تکالیف و روند یادگیری‌ات در پنل شخصی توست.
+          </p>
+          <p>
+            دوره‌های ضبط‌شده در حال آماده‌سازی‌اند. برای شروع کلاس خصوصی یا اطلاع از انتشار دوره،
+            درخواستت را ثبت کن.
+          </p>
+          <button class="text-btn" data-signup>
+            درخواست عضویت
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 12H4m7-7-7 7 7 7" />
+            </svg>
+          </button>
+        </section>
+        <section id="faq">
+          <h2>سؤالات متداول</h2>
+          <details>
+            <summary>برای شروع برنامه‌نویسی کدام دوره را انتخاب کنم؟</summary>
+            <p>
+              برای آشنایی با منطق برنامه‌نویسی، پایتون انتخاب خوبی است. اگر می‌خواهی صفحهٔ وب بسازی، از
+              HTML و CSS شروع کن و بعد سراغ جاوااسکریپت برو.
+            </p>
+          </details>
+          <details>
+            <summary>«به‌زودی» یعنی چه؟</summary>
+            <p>
+              این دوره‌ها هنوز منتشر نشده‌اند. برای اعلام علاقه، روی نام دوره بزن و درخواستت را ثبت کن.
+              ثبت درخواست هزینه‌ای ندارد و به معنی خرید یا رزرو قطعی نیست.
+            </p>
+          </details>
+          <details>
+            <summary>چطور وارد پنل دانش‌آموز شوم؟</summary>
+            <p>
+              از <a href="/?view=student">صفحهٔ ورود دانش‌آموز</a> با کدی که مدرس به تو داده وارد شو. اگر
+              کد را گم کرده‌ای، از مدرس کد تازه بگیر.
+            </p>
+          </details>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap foot">
+        <a href="#top"
+          ><img
+            loading="lazy"
+            src="/p10-logo-reverse.svg"
+            width="118"
+            height="41"
+            alt="پی‌تن آکادمی، بازگشت به بالا" /></a
+        ><a href="#courses">دوره‌ها</a><a href="/?view=student">ورود دانش‌آموز</a
+        ><a href="/?view=teacher">ورود مدرس</a>
+      </div>
+    </footer>
+    <dialog id="login" aria-labelledby="login-title">
+      <button class="close" aria-label="بستن">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+      </button>
+      <h2 id="login-title">ورود به آکادمی</h2>
+      <a class="choice" href="/?view=student"
+        ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m2 9 10-5 10 5-10 5Zm4 2v6q6 5 12 0v-6m4-2v7" /></svg
+        >ورود دانش‌آموز
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+      ></a>
+      <a class="choice" href="/?view=teacher"
+        ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="7" r="4" />
+          <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></svg
+        >ورود مدرس
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+      ></a>
+    </dialog>
+    <dialog id="signup" aria-labelledby="signup-title">
+      <button class="close" aria-label="بستن">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+      </button>
+      <h2 id="signup-title">درخواست عضویت</h2>
+      <form method="post" action="/api/requests">
+        <p class="explain">
+          درخواستت برای بررسی به مدرس می‌رسه. برای ورود به پنل باید کد اختصاصی بگیری.
+        </p>
+        <label
+          >موضوع درخواست<select name="course" required>
+            <option>کلاس خصوصی برنامه‌نویسی</option>
+            <option value="برنامه‌نویسی پایتون">برنامه‌نویسی پایتون · به‌زودی</option>
+            <option value="طراحی وب با HTML و CSS">طراحی وب با HTML و CSS · به‌زودی</option>
+            <option value="برنامه‌نویسی جاوااسکریپت">برنامه‌نویسی جاوااسکریپت · به‌زودی</option>
+            <option value="توسعهٔ وب با React">توسعهٔ وب با React · به‌زودی</option>
+            <option value="پایگاه داده و SQL">پایگاه داده و SQL · به‌زودی</option>
+            <option value="کنترل نسخه با Git">کنترل نسخه با Git · به‌زودی</option>
+          </select></label
+        >
+        <p class="notice" hidden>
+          این دوره به‌زودی منتشر می‌شه. درخواستت فقط برای اطلاع از انتشار دوره است.
+        </p>
+        <label
+          >نام و نام خانوادگی<input
+            name="name"
+            autocomplete="name"
+            minlength="2"
+            maxlength="80"
+            required
+        /></label>
+        <label
+          >شمارهٔ همراه<input
+            name="phone"
+            type="tel"
+            dir="ltr"
+            inputmode="tel"
+            placeholder="0912 345 6789"
+            maxlength="32"
+            autocomplete="tel"
+            required
+        /></label>
+        <label hidden>وب‌سایت<input name="website" tabindex="-1" autocomplete="off" /></label>
+        <p class="privacy">
+          اگر زیر ۱۸ سالی، با کمک والدین و با شمارهٔ آن‌ها درخواست بده. اطلاعاتت فقط برای پیگیری همین
+          درخواست تا ۶۰ روز در دسترس مدرس است.
+        </p>
+        <p role="alert" hidden></p>
+        <button class="btn yellow" type="submit">
+          ثبت درخواست
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+        </button>
+      </form>
+      <div class="success" hidden tabindex="-1" role="status">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
+        <h3>درخواستت ثبت شد</h3>
+        <p>مدرس می‌تونه از طریق شماره‌ای که دادی باهات تماس بگیره.</p>
+        <button class="btn navy" type="button">بازگشت به سایت</button>
+      </div>
+    </dialog>
   </body>
 </html>

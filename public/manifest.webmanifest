@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?view=teacher",
   "scope": "/",
   "name": "P10 Academy | مدیریت کلاس‌های خصوصی",
   "short_name": "P10 Academy",

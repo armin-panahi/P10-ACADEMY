@@ -7,9 +7,9 @@
   </picture>
 </h1>
 
-**مدیریت کلاس‌های خصوصی برنامه‌نویسی**
+**[پی‌تن آکادمی](https://p10academy.ir/) · آموزش برنامه‌نویسی و مدیریت کلاس‌های خصوصی**
 
-A Persian, right-to-left workspace for independent tutors.
+A Persian course catalog, membership requests, and private workspaces for teachers and students.
 
 [![Release](https://img.shields.io/github/v/release/armin-panahi/P10-ACADEMY?label=Release&color=142341)](https://github.com/armin-panahi/P10-ACADEMY/releases/latest)
 [![CI](https://github.com/armin-panahi/P10-ACADEMY/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armin-panahi/P10-ACADEMY/actions/workflows/ci.yml)

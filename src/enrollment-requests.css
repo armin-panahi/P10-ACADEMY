@@ -1,0 +1,56 @@
+.enrollment-requests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.enrollment-requests article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 14px;
+}
+.enrollment-requests article > span {
+  font-size: 15px;
+  color: var(--muted);
+}
+.enrollment-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.enrollment-summary time {
+  font-size: 13px;
+}
+.enrollment-summary .link {
+  min-height: 44px;
+  gap: 7px;
+}
+.enrollment-summary a {
+  display: inline-flex;
+  align-items: center;
+  font-size: 16px;
+  text-underline-offset: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.enrollment-summary .icon {
+  width: 44px;
+  height: 44px;
+}
+.enrollment-summary .icon svg {
+  width: 18px;
+}
+.enrollment-confirm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.enrollment-confirm p {
+  grid-column: 1 / -1;
+}
+.enrollment-confirm button {
+  padding-inline: 8px;
+}

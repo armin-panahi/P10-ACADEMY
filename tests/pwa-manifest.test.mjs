@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url))
 const manifest = JSON.parse(read('public/manifest.webmanifest'))
-const html = read('index.html').toString()
+const html = read('panel.html').toString()
 
 test('student installs open an independent portal without teacher shortcuts', () => {
   const student = JSON.parse(read('public/student.webmanifest'))
@@ -27,7 +27,7 @@ function checkPng({ src, sizes, type }) {
 test('PWA manifest preserves the app identity and uses scoped Persian shortcuts', () => {
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/)
   assert.equal(manifest.id, '/')
-  assert.equal(manifest.start_url, '/')
+  assert.equal(manifest.start_url, '/?view=teacher')
   assert.equal(manifest.scope, '/')
   assert.equal(manifest.display, 'standalone')
   assert.equal(manifest.lang, 'fa')
@@ -37,6 +37,39 @@ test('PWA manifest preserves the app identity and uses scoped Persian shortcuts'
     '/?view=finance',
     '/?view=students',
   ])
+})
+
+test('only the public entry is indexable, while the existing login links enter the private app', () => {
+  const home = read('index.html').toString()
+  assert.doesNotMatch(home, /noindex/i)
+  assert.match(home, /href="\/\?view=student"/)
+  assert.match(home, /href="\/\?view=teacher"/)
+  assert.match(html, /name="robots" content="noindex,nofollow"/)
+  const { routes } = JSON.parse(read('vercel.json'))
+  for (const [path, panel, hidden] of [
+    ['/', false, false],
+    ['/?utm_source=test', false, false],
+    ['/?view=teacher', true, true],
+    ['/index.html?view=student', true, true],
+    ['/panel.html', true, true],
+    ['/api/academy?view=students', false, true],
+    ['/api/requests', false, true],
+    ['/api/video', false, true],
+    ['/assets/index.js?view=public', false, false],
+    ['/sitemap.xml', false, false],
+  ]) {
+    const url = new URL(path, 'https://academy.example')
+    const matched = routes.filter(
+      ({ src, has }) =>
+        new RegExp('^' + src + '$').test(url.pathname) &&
+        (!has || has.every(({ type, key }) => type === 'query' && url.searchParams.has(key))),
+    )
+    const terminal = matched.find((route) => !route.continue)
+    const headers = Object.assign({}, ...matched.map((route) => route.headers))
+    assert.equal(terminal?.dest ?? url.pathname, panel ? '/panel.html' : url.pathname, path)
+    assert.equal(headers['X-Robots-Tag'], hidden ? 'noindex, nofollow' : undefined, path)
+    assert.equal(headers['X-Frame-Options'], 'DENY', path)
+  }
 })
 
 test('install icons exist at advertised sizes and masked and iOS icons have opaque RGB backgrounds', () => {

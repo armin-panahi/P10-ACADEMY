@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { Eye, EyeOff, LockKeyhole, ArrowLeft, WifiOff, RefreshCw, GraduationCap } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, ArrowLeft, WifiOff, RefreshCw, GraduationCap, Home } from 'lucide-react'
 import { latin } from './dates'
 import { Brand } from './UI'
 import { useAcademy } from './useAcademy'
@@ -226,6 +226,9 @@ function TeacherApp() {
           )}
           <a className="link student-entry" href="/?view=student">
             <GraduationCap /> ورود به پنل دانش‌آموز
+          </a>
+          <a className="link" href="/#top">
+            <Home /> صفحهٔ اصلی آکادمی
           </a>
           <InstallLink busy={busy} />
         </div>

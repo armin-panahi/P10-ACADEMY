@@ -203,6 +203,7 @@ async function preview(t, port, seed, fixedTime) {
     }
     rmSync(data + '.videos', { recursive: true, force: true })
     rmSync(data + '.vault', { recursive: true, force: true })
+    rmSync(data + '.requests.local', { force: true })
     try {
       unlinkSync(data)
     } catch (e) {
@@ -234,6 +235,28 @@ async function preview(t, port, seed, fixedTime) {
   assert.equal(await p.locator('h1').innerText(), 'دانش‌آموزان')
   return { base, browser, ctx, p, serverData }
 }
+
+test('public home and private shortcuts keep their own pages online and offline', async (t) => {
+  const { base, ctx, p } = await preview(t, '4331')
+  for (const path of ['/', '/?view=teacher', '/?view=student', '/panel.html', '/api/requests']) {
+    const response = await fetch(base + path)
+    assert.equal(response.headers.get('x-robots-tag'), path === '/' ? null : 'noindex, nofollow')
+    if (!path.startsWith('/api/')) {
+      assert.equal(response.status, 200)
+      assert.equal((await response.text()).includes('noindex,nofollow'), path !== '/')
+    }
+  }
+  await click(p, 'داشبورد')
+  await p.waitForURL(base + '/?view=teacher')
+  await ctx.setOffline(true)
+  await p.goto(base + '/')
+  assert.equal(await p.locator('body#top').count(), 1)
+  for (const view of ['teacher', 'student', 'calendar']) {
+    await p.goto(base + '/?view=' + view)
+    assert.equal(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,nofollow')
+    assert.equal(await p.locator('body#top').count(), 0)
+  }
+})
 
 // Monday, 7 Dey, after the 19:00–20:00 class in Tehran.
 const lessonTime = '2026-12-28T17:01:00Z'
@@ -1312,5 +1335,95 @@ test(
     assert.deepEqual(serverData().payments, saved.payments)
     assert.equal(serverData().students.find((s) => s.id === first.id).name, 'ویرایش سرور')
     await remote.close()
+  },
+)
+
+test(
+  'public catalog filters and sends a course request only the teacher can review and remove',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, base, browser } = await preview(t, '4330')
+    const visitor = await browser.newContext({ viewport: { width: 375, height: 812 } })
+    visitor.setDefaultTimeout(12000)
+    const page = await visitor.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const home = await page.goto(base + '/')
+    assert.equal(home.status(), 200)
+    assert.doesNotMatch(home.headers()['x-robots-tag'] ?? '', /noindex/i)
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://p10academy.ir/')
+    assert.match(await page.locator('h1').innerText(), /برنامه‌نویسی/)
+    await verifyLayout(page)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await visitor.setOffline(true)
+    await page.reload()
+    await page.locator('#courses').waitFor()
+    assert.equal(await page.locator('[data-category]').count(), 6)
+    await visitor.setOffline(false)
+    await page.waitForFunction(() => navigator.onLine)
+
+    const cards = page.locator('#courses article:visible')
+    const count = await cards.count()
+    assert.ok(count >= 6)
+    await click(page, 'فرانت‌اند')
+    await page.locator('article[data-category="پایتون"]').waitFor({ state: 'hidden' })
+    assert.deepEqual(
+      await cards.evaluateAll((items) => [...new Set(items.map((item) => item.dataset.category))]),
+      ['فرانت‌اند'],
+    )
+    const search = page.locator('#search')
+    await search.fill('python')
+    await page.locator('#reset').waitFor()
+    assert.equal(await cards.count(), 0)
+    await page.locator('#reset').click()
+    assert.equal(await cards.count(), count)
+    await search.fill('React')
+    await page.locator('article[data-category="پایتون"]').waitFor({ state: 'hidden' })
+    const choice = cards.locator('button[data-course]')
+    await choice.waitFor()
+    const course = await choice.getAttribute('data-course')
+    assert.match(course, /React/i)
+    await choice.click()
+    const form = page.locator('#signup')
+    await form.locator('.notice').waitFor()
+    assert.equal(await form.locator('[name=course]').inputValue(), course)
+    const name = 'نگار نمونه'
+    await form.locator('[name=name]').fill(name)
+    await form.locator('[name=phone]').fill('۰۹۱۲۰۰۰۰۰۰۱')
+    await click(form, 'ثبت درخواست')
+    await form.getByText('درخواستت ثبت شد').waitFor()
+    await click(form, 'بازگشت به سایت')
+    assert.equal((await visitor.request.get(base + '/api/requests')).status(), 401)
+
+    await click(p, 'تنظیمات')
+    await click(p, 'درخواست‌های عضویت')
+    const list = p.locator('.enrollment-requests')
+    const row = list.getByRole('article').filter({ hasText: name })
+    await row.getByText(course, { exact: true }).waitFor()
+    assert.equal(await row.getByRole('link').getAttribute('href'), 'tel:09120000001')
+    await click(row, 'حذف درخواست ' + name)
+    await click(row, 'تأیید حذف')
+    await list.getByText('هنوز درخواستی برای بررسی ندارید.').waitFor()
+    const refreshed = p.waitForResponse(
+      (r) => r.url() === base + '/api/requests' && r.request().method() === 'GET',
+    )
+    await click(list, 'تازه‌سازی')
+    assert.deepEqual(await (await refreshed).json(), { requests: [] })
+    await list.getByText('هنوز درخواستی برای بررسی ندارید.').waitFor()
+
+    for (const [view, field] of [
+      ['teacher', '#password'],
+      ['student', 'input[name=studentCode]'],
+    ]) {
+      await page.locator('[data-login]').click()
+      await page.locator('#login a[href="/?view=' + view + '"]').click()
+      await page.locator(field).waitFor()
+      assert.equal(page.url(), base + '/?view=' + view)
+      assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/i)
+      await page.goto(base + '/')
+      await page.locator('#courses').waitFor()
+    }
+    assert.deepEqual(errors, [])
+    await visitor.close()
   },
 )

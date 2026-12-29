@@ -1,8 +1,10 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { writeWorker } from './scripts/pwa.mjs'
+import { routePages, writeWorker } from './scripts/pwa.mjs'
 
 export default defineConfig(({ mode }) => ({
+  appType: 'mpa',
+  build: { rolldownOptions: { input: ['index.html', 'panel.html'] } },
   plugins: [
     react(),
     {
@@ -20,8 +22,11 @@ export default defineConfig(({ mode }) => ({
         for (const [key, value] of Object.entries(env)) process.env[key] ??= value
         const { default: api } = await import('./api/academy.js')
         const { default: video } = await import('./api/video.js')
+        const { default: requests } = await import('./api/requests.js')
+        server.middlewares.use(routePages)
         server.middlewares.use('/api/academy', api)
         server.middlewares.use('/api/video', video)
+        server.middlewares.use('/api/requests', requests)
       },
     },
   ],

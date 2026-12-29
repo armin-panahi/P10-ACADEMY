@@ -34,7 +34,12 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-const isAppPath = (path) => path === '/' || path === '/index.html'
+function documentPath(url) {
+  if (url.pathname === '/panel.html') return '/panel.html'
+  if (url.pathname === '/' || url.pathname === '/index.html') {
+    return url.searchParams.has('view') ? '/panel.html' : '/'
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
@@ -42,7 +47,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   // A shortcut's query is for the router only. Do not retain it in a cache key.
-  const key = request.mode === 'navigate' && isAppPath(url.pathname) ? '/' : url.pathname + url.search
+  const document = request.mode === 'navigate' ? documentPath(url) : undefined
+  const key = document ?? url.pathname + url.search
   if (!Object.hasOwn(files, key)) return
   event.respondWith(
     caches
@@ -59,7 +65,7 @@ self.addEventListener('notificationclick', (event) => {
       const tabs = await self.clients.matchAll({ type: 'window' })
       const app = tabs.find((tab) => {
         const url = new URL(tab.url)
-        return isAppPath(url.pathname) && url.searchParams.get('view') !== 'student'
+        return documentPath(url) === '/panel.html' && url.searchParams.get('view') !== 'student'
       })
       if (!app) return self.clients.openWindow('/?view=calendar')
       await app.focus()
