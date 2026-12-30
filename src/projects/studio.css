@@ -1,0 +1,214 @@
+#project-dialog {
+  width: min(1100px, 95vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: clamp(15px, 2.4vw, 32px);
+}
+.pr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pr-head h2 {
+  margin: 0;
+}
+.pr-head .close {
+  position: static;
+  flex: none;
+}
+.pr-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.pr-preview {
+  background: var(--pale);
+  border-radius: 18px;
+  padding: clamp(12px, 1.6vw, 24px);
+  min-height: 315px;
+}
+.pr-preview form {
+  grid-template-columns: 100%;
+  gap: 12px;
+}
+.pr-preview fieldset {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.pr-preview fieldset:empty,
+.pr-preview pre:empty,
+.pr-preview p:empty {
+  display: none;
+}
+.pr-preview input,
+.pr-preview select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  min-height: 46px;
+  text-align: center;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--input);
+  border-radius: 10px;
+}
+.pr-calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px minmax(0, 1fr);
+  gap: 9px;
+}
+#project-result {
+  margin: 0;
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font:
+    650 17px/2 var(--project-font, 'Vazirmatn Variable'),
+    Tahoma,
+    sans-serif;
+  background: var(--surface);
+  padding: 10px 15px;
+  border-radius: 12px;
+}
+.pr-actions,
+.pr-workspace .lab-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+  font-weight: 720;
+  flex-wrap: wrap;
+}
+.pr-actions button {
+  min-height: 44px;
+}
+.pr-note {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.pr-status.pr-error {
+  color: var(--warn);
+}
+.pr-frame iframe {
+  display: block;
+  width: 100%;
+  height: 322px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: white;
+}
+.pr-board {
+  width: min(100%, 245px);
+  margin: 12px auto 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.pr-board button {
+  background: var(--surface);
+  border: 1px solid var(--input);
+  border-radius: 11px;
+  aspect-ratio: 1;
+  font: bold 30px monospace;
+}
+.pr-board button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.pr-board button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.pr-board [data-symbol='X'] {
+  color: #185dbe;
+  background: #e1ecff;
+}
+.pr-board [data-symbol='O'] {
+  color: #006357;
+  background: #d4faf2;
+}
+.pr-turn {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 740;
+}
+.pr-history {
+  overflow-wrap: anywhere;
+  max-height: 92px;
+  overflow: auto;
+  margin-top: 9px;
+}
+.pr-chart label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  direction: ltr;
+  font-weight: 700;
+}
+.pr-chart progress {
+  max-width: 86%;
+  margin-inline-start: auto;
+  height: 19px;
+}
+.pr-chart label:nth-child(even) progress::-webkit-progress-value {
+  background: #619aff;
+}
+.pr-workspace .lab-code {
+  border-radius: 18px;
+  min-height: 364px;
+}
+.pr-workspace .lab-controls {
+  font-size: 14px;
+}
+.pr-workspace .lab-controls span {
+  color: #bfcbe2;
+  font: 13px monospace;
+}
+.pr-workspace .lab-files {
+  min-height: 52px;
+  padding-block: 4px;
+}
+.pr-workspace .lab-files span {
+  font: bold 15px monospace;
+  color: #ffda70;
+}
+@media (max-width: 790px) {
+  .pr-workspace {
+    grid-template-columns: 100%;
+    gap: 12px;
+  }
+  .pr-workspace .lab-code {
+    min-height: 315px;
+  }
+  .pr-preview {
+    min-height: 0;
+  }
+  .pr-head h2 {
+    font-size: 21px;
+  }
+  .pr-actions .btn {
+    padding-inline: 12px;
+  }
+  .pr-frame iframe {
+    height: 280px;
+  }
+  .pr-workspace .lab-controls {
+    gap: 8px;
+  }
+  .pr-board {
+    width: min(100%, 201px);
+  }
+  .pr-note {
+    font-size: 13px;
+  }
+  #project-dialog {
+    padding: 13px;
+    border-radius: 17px;
+  }
+}

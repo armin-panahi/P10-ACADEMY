@@ -39,6 +39,7 @@ export function populateHome(site: Site) {
     if (brand.logo) el.src = brand.logo
     el.alt = brand.name
   })
+  if (brand.name !== 'پی‌تن آکادمی') element('.hero-brand').textContent = brand.name
   if (brand.heading !== 'برنامه‌نویسی رو با ساختن یاد بگیر') {
     const heading = element('#heading')
     heading.classList.add('edited')
@@ -48,6 +49,9 @@ export function populateHome(site: Site) {
   if (brand.hero) {
     const hero = element<HTMLImageElement>('.mascot')
     hero.src = brand.hero
+    element<HTMLButtonElement>('.buddy').disabled = true
+    element('.buddy').removeAttribute('aria-label')
+    hero.alt = brand.name
     hero.classList.add('custom-hero')
   }
   if (brand.banner) element('#content').prepend(node('div', brand.banner, 'announcement'))

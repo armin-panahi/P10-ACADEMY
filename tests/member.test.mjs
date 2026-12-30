@@ -250,3 +250,26 @@ test('an explicitly configured SMS gateway gets the one-time code only over HTTP
   assert.equal(gateway.mock.callCount(), 1)
   assert.equal((await request({ action: 'verify', phone, code })).status, 200)
 })
+
+test('consecutive practice and completed steps count once per Tehran day and reset after a gap', async (t) => {
+  const real = Date.now
+  let now = Date.parse('2026-12-28T20:29:50Z')
+  Date.now = () => now
+  t.after(() => {
+    Date.now = real
+  })
+  const cookie = await login()
+  const practice = async () =>
+    (await request({ action: 'practice', id: 'py-loop', title: 'تمرین', points: 0 }, cookie)).body.member
+      .study
+  assert.equal((await practice()).count, 1)
+  assert.equal((await practice()).count, 1)
+  now += 20000
+  const check = { action: 'progress', key: 'path:python', step: 0, done: true }
+  assert.equal((await request(check, cookie)).body.member.study.count, 2)
+  now += 86400_000
+  assert.equal((await request(check, cookie)).body.member.study.count, 2)
+  assert.equal((await practice()).count, 3)
+  now += 2 * 86400_000
+  assert.equal((await practice()).count, 1)
+})

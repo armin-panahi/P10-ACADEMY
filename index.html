@@ -89,6 +89,7 @@
           </div>
           <a href="#paths">مسیرهای یادگیری</a>
           <a href="#private">کلاس خصوصی</a>
+          <a href="#projects">پروژه‌ها</a>
           <a href="#playground">کدنویسی آنلاین</a>
           <a href="/magazine">مجله</a>
         </nav>
@@ -131,7 +132,7 @@
       <input
         type="search"
         aria-label="عنوان دوره، مسیر یا مقاله"
-        placeholder="دوره، مسیر یادگیری یا مقاله…"
+        placeholder="دوره، مسیر، پروژه یا مقاله…"
         maxlength="80"
         autocomplete="off"
         autofocus
@@ -141,42 +142,56 @@
     </dialog>
     <main id="content">
       <section class="wrap hero" aria-labelledby="heading">
-        <div>
+        <div class="hero-copy">
+          <div class="hello-line">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16" />
+            </svg>
+            <span class="hero-brand">آکادمی برنامه‌نویسی پی‌تن</span><span id="welcome" hidden></span>
+          </div>
           <h1 id="heading">
-            <svg class="rays" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M7 31L17 6M26 41l23-21M41 56l17-5" /></svg
-            >برنامه‌نویسی رو<br />با
+            برنامه‌نویسی رو<br />با
             <span
-              >ساختن<svg aria-hidden="true" viewBox="0 0 190 22" preserveAspectRatio="none">
+              >ساختن<svg aria-hidden="true" viewBox="0 0 220 44" preserveAspectRatio="none">
                 <path
                   fill="var(--accent)"
-                  d="M1 15C46 0 149 -3 187 9L175 9L189 13Q115 3 6 21Q-1 22 1 15Z"
+                  d="M3 15Q105 -3 217 9L206 16L220 21L212 25L216 35Q112 26 4 43L12 32L0 31L9 22Z"
                 /></svg
             ></span>
             یاد بگیر
           </h1>
-          <p>
-            توی کلاس‌های خصوصی پی‌تن آکادمی، از اولین خط کد تا ساخت پروژهٔ خودت، قدم‌به‌قدم با مدرس تمرین
-            می‌کنی.
-          </p>
+          <p>مسیرت رو انتخاب کن، همین‌جا کد بنویس و با راهنمایی مدرس اولین بازی یا سایت خودت رو بساز.</p>
           <div class="actions">
-            <button class="btn yellow" data-signup data-private>
-              درخواست کلاس خصوصی
+            <a class="btn yellow" id="begin" href="#paths"
+              >شروع یادگیری
               <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M20 12H4m7-7-7 7 7 7" />
-              </svg>
-            </button>
-            <a class="btn outline" href="#courses"
-              >مشاهدهٔ دوره‌ها
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
+                <path d="M20 12H4m7-7-7 7 7 7" /></svg
             ></a>
+            <button class="btn outline" data-signup data-private>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M3 3h18v13H11M6 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM1 21v-2a5 4 0 1 1 10 0v2M15 8h3m-5 3h5"
+                />
+              </svg>
+              درخواست کلاس خصوصی
+            </button>
           </div>
         </div>
         <div class="character">
-          <img class="mascot" src="/buddy.webp" width="1180" height="885" alt="" fetchpriority="high" />
+          <button class="buddy" type="button" aria-label="به پی‌تن سلام کن">
+            <img
+              class="mascot"
+              src="/buddy.webp"
+              width="1180"
+              height="885"
+              alt=""
+              fetchpriority="high"
+            />
+            <span class="buddy-note" role="status"></span>
+          </button>
         </div>
       </section>
+      <section id="personal" class="wrap" aria-label="یادگیری من" hidden></section>
       <section class="paths" id="paths" aria-labelledby="paths-title">
         <div class="wrap">
           <div class="path-head">
@@ -187,13 +202,21 @@
                 /></svg
               >مسیرهای یادگیری
             </h2>
-            <button class="btn" id="guide" aria-haspopup="dialog">
-              کدوم مسیر مناسب منه؟<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path
-                  d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.3 7.7l-2.55 6.05L7.7 16.3l2.55-6.05zM12 12h.01"
-                />
-              </svg>
-            </button>
+            <div class="path-actions">
+              <button class="btn" id="compare-paths" aria-haspopup="dialog">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 7h18l-4-4m4 14H3l4 4" />
+                </svg>
+                مقایسهٔ مسیرها
+              </button>
+              <button class="btn" id="guide" aria-haspopup="dialog">
+                کدوم مسیر مناسب منه؟<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.3 7.7l-2.55 6.05L7.7 16.3l2.55-6.05zM12 12h.01"
+                  />
+                </svg>
+              </button>
+            </div>
           </div>
           <div class="path-grid">
             <button
@@ -372,6 +395,7 @@
           </div>
         </div>
       </section>
+      <section id="projects" class="wrap" aria-labelledby="projects-title"></section>
       <section class="wrap lab" id="playground" aria-labelledby="lab-heading">
         <h2 id="lab-heading">
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -668,7 +692,9 @@ move(30)</textarea>
           <details>
             <summary>ثبت‌نام چه فرقی با ورود دانش‌آموز داره؟</summary>
             <p>
-              با ثبت‌نام می‌تونی دوره‌ها و مسیرها رو ذخیره کنی و پیشرفت تمرین‌هات رو ببینی. برای ثبت‌نام با شمارهٔ همراه، کد یک‌بارمصرف می‌گیری. دسترسی به برنامهٔ کلاس و اطلاعات مالی با کد اختصاصی مدرس انجام می‌شه.
+              با ثبت‌نام می‌تونی دوره‌ها و مسیرها رو ذخیره کنی و پیشرفت تمرین‌هات رو ببینی. برای ثبت‌نام
+              با شمارهٔ همراه، کد یک‌بارمصرف می‌گیری. دسترسی به برنامهٔ کلاس و اطلاعات مالی با کد اختصاصی
+              مدرس انجام می‌شه.
             </p>
           </details>
           <details>
@@ -696,7 +722,8 @@ move(30)</textarea>
         </div>
         <div>
           <strong>یادگیری</strong><a href="#paths">مسیرهای یادگیری</a><a href="#courses">دوره‌ها</a
-          ><a href="#playground">تمرین کدنویسی</a><a href="/magazine">مجلهٔ آموزشی</a>
+          ><a href="#projects">پروژه‌های تعاملی</a><a href="#playground">تمرین کدنویسی</a
+          ><a href="/magazine">مجلهٔ آموزشی</a>
         </div>
         <div>
           <strong>آکادمی</strong><a href="/about">دربارهٔ ما</a><a href="/contact">تماس با ما</a

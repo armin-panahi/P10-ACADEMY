@@ -19,7 +19,13 @@ function fixture(t) {
   for (const file of ['index.html', 'panel.html', ...emitted]) writeFileSync(join(dir, file), 'static')
   return (html = 'v1') => {
     writeFileSync(join(dir, 'index.html'), html)
-    writeWorker(dir, [...emitted, 'api/academy.js', 'assets/index.js.map', 'private.json'])
+    writeWorker(dir, [
+      ...emitted,
+      'assets/buddy3d-optional.js',
+      'api/academy.js',
+      'assets/index.js.map',
+      'private.json',
+    ])
     return readFileSync(join(dir, 'sw.js'), 'utf8')
   }
 }
@@ -84,6 +90,7 @@ test('only revisioned static files are precached, including lazy chunks and font
   assert.equal(build(), source)
   const { entries, fire } = run(source)
   await fire('install')
+  assert.equal(entries.has('/assets/buddy3d-optional.js'), false)
   for (const file of [
     ...emitted,
     'panel.html',

@@ -45,8 +45,9 @@ export function routePages(req, res, next) {
 }
 
 export function writeWorker(directory, emittedFiles) {
-  const bundles = emittedFiles.filter((file) =>
-    /^assets\/[\w.-]+\.(js|css|woff2|webp|svg|png)$/.test(file),
+  const bundles = emittedFiles.filter(
+    (file) =>
+      !file.startsWith('assets/buddy3d-') && /^assets\/[\w.-]+\.(js|css|woff2|webp|svg|png)$/.test(file),
   )
   const entries = [...publicFiles, ...bundles].sort().map((file) => {
     const bytes = readFileSync(join(directory, file))

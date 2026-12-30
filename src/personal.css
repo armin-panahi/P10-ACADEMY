@@ -1,0 +1,96 @@
+#personal {
+  margin-block: 0 36px;
+}
+#personal {
+  padding: 24px clamp(16px, 2.5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 10px 40px #172d5709;
+  overflow-wrap: anywhere;
+}
+.learning-title,
+.my-streak,
+#personal a,
+#personal button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.learning-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.learning-title h2 {
+  font-size: clamp(21px, 2vw, 28px);
+}
+.my-streak {
+  background: #fff0c1;
+  color: #744502;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 10px;
+}
+.my-streak svg {
+  color: #d36a02;
+  fill: #ffcc57;
+}
+.learning-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.learning-row > div {
+  line-height: 1.8;
+}
+.learning-row > div + div {
+  padding-inline-start: 24px;
+  border-inline-start: 1px solid var(--line);
+}
+.learning-row small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.learning-row progress {
+  width: 95%;
+  height: 8px;
+  margin: 9px 0;
+}
+#personal a,
+#personal button {
+  font-weight: 775;
+  min-height: 40px;
+  text-align: right;
+}
+#personal a:hover,
+#personal button:hover {
+  color: var(--hover);
+  text-decoration: underline;
+}
+#personal :is(a, button) .icon {
+  width: 18px;
+}
+@media (max-width: 750px) {
+  #personal {
+    padding: 15px;
+  }
+  .learning-row {
+    grid-template-columns: 100%;
+    gap: 14px;
+  }
+  .learning-row > div + div {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding: 14px 0 0;
+  }
+  #personal a,
+  #personal button {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .learning-row progress {
+    width: 100%;
+  }
+}

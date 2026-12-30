@@ -5,9 +5,39 @@ import { createHash } from 'node:crypto'
 
 import { defaultSite, publicSite } from '../server/site-model.mjs'
 import { sitemap, renderPage } from '../server/public-pages.mjs'
+import { pathWorkshop } from '../server/path-workshop.mjs'
 
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
 const home = read('index.html')
+
+test('path workshops cover the published steps and adapt to a teacher replacing a lesson', () => {
+  const site = publicSite(defaultSite())
+  const projects = ['guess', 'calculator', 'profile', 'tic', 'portfolio', 'chart']
+  for (const path of site.paths) {
+    const { quiz, exercises, custom } = pathWorkshop(path)
+    assert.equal(custom, false)
+    assert.equal(quiz.length, 3)
+    for (const [question, options, answer] of quiz) {
+      assert.ok(question && options[answer])
+      assert.equal(new Set(options).size, options.length)
+    }
+    assert.equal(exercises.length, path.steps.length)
+    for (const [title, prompt, project] of exercises) {
+      assert.ok(title && prompt)
+      if (project) assert.ok(projects.includes(project))
+    }
+  }
+  const path = site.paths[0]
+  path.steps = [['شروع تازه', 'گام جایگزین']]
+  const adjusted = pathWorkshop(path)
+  assert.equal(adjusted.custom, true)
+  assert.equal(adjusted.quiz.length, 1)
+  assert.match(adjusted.quiz[0][0], /شروع تازه/)
+  assert.equal(adjusted.exercises.length, 1)
+  const { html } = renderPage('/paths/' + path.slug, site)
+  assert.match(html, /خودارزیابی مسیر/)
+  assert.doesNotMatch(html, /کارت خوشامد|project=guess/)
+})
 
 test('only the standalone connection checker permits its two pinned inline blocks', () => {
   const { routes } = JSON.parse(read('vercel.json'))

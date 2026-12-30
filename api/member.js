@@ -53,10 +53,32 @@ function stepIds(item) {
       .digest('base64url')
   })
 }
+// Preserve streaks independently of the 100 most recent exercise attempts.
+// Only the last active Tehran calendar day and run length need to be retained.
+const tehran = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' })
+const calendarDay = (time) => Date.parse(tehran.format(time)) / 86400_000
+function studyRun({ study, history }) {
+  if (study || !history.length) return study
+  // Accounts created before streak tracking have timestamps only for practices.
+  const days = new Set(history.map(({ time }) => calendarDay(time)))
+  const day = Math.max(...days)
+  let count = 1
+  while (days.has(day - count)) count++
+  return { day, count }
+}
+function recordActivity(user, now) {
+  const day = calendarDay(now)
+  const previous = studyRun(user)
+  if (previous?.day >= day) return
+  user.study = { day, count: previous?.day === day - 1 ? previous.count + 1 : 1 }
+}
+
 // Resolve titles and step counts from currently published content. A teacher can
 // unpublish or rename a resource after a member saves it.
-async function publicUser({ phone, name, saved, paths, history }, catalog) {
-  if (!saved.length && !paths.length) return { phone, name, saved, paths, history }
+async function publicUser(user, catalog) {
+  const { phone, name, saved, paths, history } = user
+  const base = { phone, name, history, study: studyRun(user) }
+  if (!saved.length && !paths.length) return { ...base, saved, paths }
   const items = catalog || (await readCatalog())
   const bookmarks = saved
     .filter((x) => items.has(x.key))
@@ -70,7 +92,7 @@ async function publicUser({ phone, name, saved, paths, history }, catalog) {
     const done = ids.flatMap((id, i) => (steps.includes(id) ? [i] : []))
     if (done.length) progress.push({ key, title: item.title, total, steps: done })
   }
-  return { phone, name, saved: bookmarks, paths: progress, history }
+  return { ...base, saved: bookmarks, paths: progress }
 }
 const normalizePhone = (phone) => normalizeRequest({ phone, course: 'otp', name: 'user' })?.phone
 function label(text) {
@@ -244,6 +266,7 @@ async function update(user, body, now) {
     const ids = stepIds(item)
     const current = ids[body.step]
     const progress = user.paths.find((x) => x.key === body.key)
+    if (body.done && !progress?.steps.includes(current)) recordActivity(user, now)
     const steps = (progress?.steps || []).filter((id) => ids.includes(id) && id !== current)
     if (body.done) steps.push(current)
     user.paths = user.paths.filter((x) => x.key !== body.key && catalog.has(x.key))
@@ -262,6 +285,7 @@ async function update(user, body, now) {
     )
       return bad()
     // These are self-reported practice summaries, never grades or course permissions.
+    recordActivity(user, now)
     user.history.unshift({ id, title, points, time: now })
     user.history.length = Math.min(100, user.history.length)
   } else return bad()

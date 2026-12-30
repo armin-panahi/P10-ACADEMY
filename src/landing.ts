@@ -1,3 +1,6 @@
+import { bindHero } from './hero'
+import { bindPersonal } from './personal'
+import { bindProjects } from './projects/main'
 import { populateHome } from './public-home'
 import type { Site } from './site-types'
 import { bindPlayground } from './playground'
@@ -10,7 +13,7 @@ if (query.has('view')) {
   location.replace('/panel.html' + location.search + location.hash)
 } else if (
   !location.hash &&
-  !query.has('apply') &&
+  !['apply', 'project', 'compare', 'guide'].some((key) => query.has(key)) &&
   (matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone)
 ) {
@@ -280,6 +283,8 @@ async function loadWebsite() {
     }
   }
   if (document.querySelector('dialog[open]')) return
+  if (query.has('compare') && !pick('#paths').hidden && !pick('#compare-paths').hidden)
+    return pick('#compare-paths').click()
   if (query.has('guide') && !pick('#paths').hidden) pick('#guide').click()
   const key = query.get('apply')
   if (!key) return
@@ -299,6 +304,9 @@ async function loadWebsite() {
     if (button) return openRequest(privateClass, button.textContent!.trim())
   }
 }
+bindHero()
+bindPersonal()
+bindProjects()
 void loadWebsite()
 bindPlayground()
 
@@ -306,15 +314,17 @@ const toggleLab = pick<HTMLButtonElement>('#open-lab')
 const lab = pick('#advanced-lab')
 const status = pick('#lab-status')
 const initialLabel = toggleLab.textContent
-let mounted = false
-toggleLab.onclick = async () => {
-  if (!mounted) {
+let resumeExercise: ((id: string) => void) | undefined
+let selectedExercise: string | undefined
+async function showLab(id?: string) {
+  selectedExercise = id
+  if (toggleLab.disabled) return
+  if (!resumeExercise) {
     toggleLab.disabled = true
     status.textContent = 'در حال بارگذاری محیط تمرین…'
     try {
       const { mountLab } = await import('./lab/main')
-      await mountLab(lab)
-      mounted = true
+      resumeExercise = mountLab(lab)
       status.textContent = ''
     } catch {
       status.textContent = 'محیط تمرین باز نشد. اتصال اینترنت رو بررسی کن و دوباره تلاش کن.'
@@ -323,8 +333,16 @@ toggleLab.onclick = async () => {
       toggleLab.disabled = false
     }
   }
-  lab.hidden = !lab.hidden
+  lab.hidden = selectedExercise ? false : !lab.hidden
   toggleLab.setAttribute('aria-expanded', String(!lab.hidden))
   toggleLab.textContent = lab.hidden ? initialLabel : 'بستن محیط تمرین'
-  if (!lab.hidden) toggleLab.scrollIntoView({ block: 'start' })
+  if (!lab.hidden) {
+    if (selectedExercise) resumeExercise?.(selectedExercise)
+    toggleLab.scrollIntoView({ block: 'start' })
+  }
 }
+toggleLab.onclick = () => void showLab()
+window.addEventListener('p10-open-exercise', (event) => {
+  const id = (event as CustomEvent).detail
+  if (typeof id === 'string') void showLab(id)
+})

@@ -81,7 +81,7 @@ pick('[data-login]').onclick = (e) => {
   login.showModal()
 }
 const onHome = !!pick('#courses')
-const groupNames = ['دوره', 'مسیر', 'مقاله', 'آکادمی']
+const groupNames = ['دوره', 'مسیر', 'مقاله', 'آکادمی', 'پروژه']
 const directory = pick('#directory')
 let entries = []
 function tag(name, value = '', type = '') {
@@ -112,7 +112,15 @@ function list() {
       const a = tag('a', title)
       a.href = url
       a.append(tag('small', groupNames[group]))
-      a.onclick = () => finder.close()
+      a.onclick = (e) => {
+        finder.close()
+        if (onHome && group === 4 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault()
+          window.dispatchEvent(
+            new CustomEvent('p10-open-project', { detail: new URL(a.href).searchParams.get('project') }),
+          )
+        }
+      }
       return a
     }),
   )
@@ -153,12 +161,21 @@ function populate(data) {
   const quick = [
     ['کلاس خصوصی', '/#private'],
     ['کدنویسی آنلاین', '/#playground'],
+    ['پروژه‌های تعاملی', '/#projects'],
     ['مجلهٔ آموزشی', '/magazine'],
     ['دربارهٔ ما', '/about'],
     ['تماس با ما', '/contact'],
     ['سؤالات متداول', '/#faq'],
   ]
-  entries = [courses, paths, articles, quick].flatMap((set, group) =>
+  const projects = [
+    ['بازی حدس عدد', '/?project=guess#projects', 'پایتون python'],
+    ['ماشین حساب', '/?project=calculator#projects', 'جاوااسکریپت javascript'],
+    ['کارت پروفایل', '/?project=profile#projects', 'html css'],
+    ['دوز دونفره', '/?project=tic#projects', 'جاوااسکریپت javascript'],
+    ['وب‌سایت شخصی', '/?project=portfolio#projects', 'html css'],
+    ['نمودار داده‌ها', '/?project=chart#projects', 'پایتون python'],
+  ]
+  entries = [courses, paths, articles, quick, projects].flatMap((set, group) =>
     set.map(([title, url, terms = '']) => ({
       title,
       url,
@@ -212,7 +229,13 @@ function populate(data) {
   categories.replaceChildren(cats, tracks, promo)
   tracks.hidden = !paths.length
   promo.hidden = !paths.length
-  for (const a of document.querySelectorAll('a[href="#paths"],a[href="/#paths"]')) a.hidden = !paths.length
+  for (const a of document.querySelectorAll('a[href="#paths"],a[href="/#paths"]'))
+    a.hidden = !paths.length
+  const begin = pick('#begin')
+  if (begin) {
+    begin.hidden = false
+    begin.href = paths.length ? '#paths' : '#projects'
+  }
   if (finder.open) list()
 }
 if (directory) populate(JSON.parse(directory.textContent))
@@ -238,19 +261,6 @@ else {
   window.addEventListener('p10-directory', (e) => populate(e.detail))
 }
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const character = pick('.character')
-if (character) {
-  character.onpointermove = (e) => {
-    if (motion.matches || e.pointerType !== 'mouse') return
-    const rect = character.getBoundingClientRect()
-    character.style.setProperty('--tilt', ((e.clientX - rect.left) / rect.width - 0.5) * 8 + 'deg')
-    character.style.setProperty('--float', ((e.clientY - rect.top) / rect.height - 0.5) * 14 + 'px')
-  }
-  character.onpointerleave = () => {
-    character.style.removeProperty('--tilt')
-    character.style.removeProperty('--float')
-  }
-}
 if (!motion.matches && 'IntersectionObserver' in window) {
   const watch = new IntersectionObserver(
     (items) =>

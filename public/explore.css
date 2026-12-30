@@ -225,7 +225,7 @@ body .brand img {
 .hero p {
   overflow-wrap: anywhere;
 }
-@media (min-width: 1031px) and (max-width: 1160px) {
+@media (min-width: 1031px) and (max-width: 1230px) {
   .mast .bar,
   .mast nav {
     gap: 14px;
@@ -323,11 +323,7 @@ body .brand img {
     padding: 0;
   }
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .hero .character:hover .mascot {
-    transform: translateY(calc(-6px + var(--float, 0px))) rotate(var(--tilt, 0deg));
-  }
-}
+
 .public-list {
   padding-block: 46px 8px;
 }
@@ -464,5 +460,22 @@ body .brand img {
 @media (max-width: 1030px) {
   .mast #categories:has(.pick-path[hidden]) {
     width: auto;
+  }
+}
+@media (min-width: 1031px) and (max-width: 1120px) {
+  .mast .bar {
+    width: 94%;
+  }
+  .mast .actions {
+    gap: 11px;
+  }
+  .mast nav {
+    gap: 12px;
+  }
+  .mast .bar .brand img {
+    width: 102px;
+  }
+  .mast #browse {
+    padding-inline: 6px;
   }
 }

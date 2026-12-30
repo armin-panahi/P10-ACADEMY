@@ -17,6 +17,7 @@ let queue = Promise.resolve()
 let pendingSave = ''
 let tab = 'courses'
 let loading
+let generation = 0
 
 function storage(key, value) {
   try {
@@ -100,10 +101,55 @@ function guestStep(box) {
   }
   return JSON.stringify([title, ordinal])
 }
-function identity(user) {
+// Send a narrow, transient view to the homepage. Never send a phone number,
+// profile or full activity log to the UI event bus or persistent storage.
+function showLearning() {
+  if (!document.querySelector('#personal')) return
+  const welcome = document.querySelector('#welcome')
+  if (welcome) {
+    const first = member?.name.trim().split(/\s+/)[0]
+    welcome.textContent = member ? (first ? 'سلام ' + first + '، خوش برگشتی!' : 'سلام، خوش برگشتی!') : ''
+    welcome.hidden = !member
+  }
+  let detail = null
+  if (member) {
+    const latest = member.paths[0]
+    const path = latest || member.saved.find((x) => x.key.startsWith('path:'))
+    detail = {
+      study: member.study && { ...member.study },
+      path: path && {
+        key: path.key,
+        title: path.title,
+        total: latest?.total,
+        done: latest?.steps.length,
+      },
+      courses: member.saved
+        .filter((x) => x.key.startsWith('course:'))
+        .map(({ key, title }) => ({ key, title })),
+      attempts: member.history.map(({ id, points }) => ({ id, solved: points > 0 })),
+    }
+  }
+  window.dispatchEvent(new CustomEvent('p10-learning', { detail }))
+}
+window.addEventListener('p10-learning-ready', showLearning)
+function identity(user, signedIn = false) {
   member = user
-  storage(hint, user ? '1' : null)
+  if (!user) storage(hint, null)
+  else if (signedIn || !storage(hint)) storage(hint, crypto.randomUUID())
   updateLabels()
+  showLearning()
+}
+function clearView() {
+  generation++
+  loading = undefined
+  member = null
+  pendingSave = ''
+  pendingSteps.clear()
+  dialog?.close()
+  content?.replaceChildren()
+  if (toast) toast.hidden = true
+  updateLabels()
+  showLearning()
 }
 const errors = {
   wrong_code: 'کد پذیرفته نشد. درستی شماره و کد ۶ رقمی و مهلت ورود رو بررسی کن.',
@@ -114,6 +160,7 @@ const errors = {
 }
 async function request(data) {
   if (!navigator.onLine) throw new Error('برای استفاده از حساب به اینترنت وصل شو.')
+  const started = generation
   let response, value
   try {
     response = await fetch('/api/member', {
@@ -129,6 +176,7 @@ async function request(data) {
   } catch {
     throw new Error('ارتباط با آکادمی برقرار نشد. دوباره تلاش کن.')
   }
+  if (started !== generation) throw new Error('وضعیت ورود تغییر کرده. دوباره تلاش کن.')
   if (response.status === 401) {
     identity(null)
     dialog?.close()
@@ -145,34 +193,37 @@ async function load() {
 }
 function restore() {
   if (!storage(hint) || !navigator.onLine || loading) return
+  const started = generation
   loading = load()
     .catch(() => {})
     .finally(() => {
-      loading = undefined
+      if (started === generation) loading = undefined
     })
 }
 function action(work) {
-  queue = queue.then(() => run(work))
+  const started = generation
+  queue = queue.then(() => started === generation && run(work, started))
   return queue
 }
-async function run(work) {
+async function run(work, started) {
   if (dialog?.open) {
     status.textContent = 'در حال انجام…'
     dialog.setAttribute('aria-busy', 'true')
   }
   try {
     if (loading) await loading
+    if (started !== generation) return
     if (status) status.textContent = ''
     await work()
   } catch (e) {
-    notice(e.message || 'درخواست انجام نشد.')
+    if (started === generation) notice(e.message || 'درخواست انجام نشد.')
   } finally {
     dialog?.removeAttribute('aria-busy')
   }
 }
 async function change(data) {
   const response = await request(data)
-  identity(response.member)
+  identity(response.member, data.action === 'verify')
 }
 function shell(title) {
   if (!dialog) {
@@ -473,7 +524,7 @@ function profile() {
     ),
   )
 }
-async function openMember() {
+async function openMember(initialTab) {
   shell('حساب آکادمی')
   status.textContent = 'در حال بررسی…'
   try {
@@ -489,12 +540,12 @@ async function openMember() {
         pendingSave = ''
         await change({ action: 'save', key, saved: true })
         tab = 'favorites'
-      } else tab = member.name ? 'courses' : 'profile'
+      } else tab = initialTab || (member.name ? 'courses' : 'profile')
       profile()
     } else signin()
   } catch (e) {
     notice(e.message)
-    content.append(button('تلاش دوباره', openMember, 'm-primary'))
+    content.append(button('تلاش دوباره', () => openMember(initialTab), 'm-primary'))
   }
 }
 document.addEventListener('click', (e) => {
@@ -506,7 +557,8 @@ document.addEventListener('click', (e) => {
   if (opener) {
     opener.closest('dialog[open]')?.close()
     pendingSave = ''
-    void action(openMember)
+    const initialTab = opener.dataset.member === 'courses' ? 'courses' : undefined
+    void action(() => openMember(initialTab))
     return
   }
   const key = save.dataset.save
@@ -562,22 +614,23 @@ window.addEventListener('p10-practice', async (e) => {
   })
 })
 window.addEventListener('storage', (e) => {
-  if (e.key === hint) {
-    if (!e.newValue) {
-      identity(null)
-      dialog?.close()
-    } else restore()
+  if (e.key === hint || e.key === null) {
+    clearView()
+    if (e.newValue) restore()
   }
-  if (e.key === guestKey) {
+  if (e.key === guestKey || e.key === null) {
     readLocal()
     updateLabels()
   }
 })
 window.addEventListener('online', restore)
-window.addEventListener('pagehide', () => dialog?.close())
+window.addEventListener('offline', clearView)
+window.addEventListener('pagehide', clearView)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !dialog?.open && document.querySelector('#personal')) void action(restore)
+})
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted) return
-  member = null
   readLocal()
   updateLabels()
   restore()

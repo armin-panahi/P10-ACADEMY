@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { responsiveFixture, verifyResponsive } from './responsive.mjs'
+import { registerHome } from './home.browser.mjs'
 import { registerMembers } from './member.browser.mjs'
 import { registerPlans } from './plan-workflow.mjs'
 
@@ -297,6 +298,7 @@ const heldMonday = {
   topic: 'توابع',
   homework: '',
 }
+registerHome(test, preview)
 registerMembers(test, preview)
 registerPlans({ test, assert, preview, click, saveDialog, weeklySeed, weeklyStudent, weeklyId })
 const receipt = (lessonId) => ({

@@ -1,0 +1,116 @@
+#projects {
+  padding-bottom: clamp(44px, 5.5vw, 84px);
+}
+#projects h2 svg {
+  color: #e59b00;
+}
+#projects p {
+  color: var(--muted);
+  line-height: 1.95;
+  font-size: clamp(16px, 1.4vw, 19px);
+  margin: 8px 0 21px;
+}
+.pr-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.pr-tiles button {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.3vw, 22px);
+  text-align: start;
+  border-radius: 19px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.pr-art {
+  display: block;
+  width: clamp(66px, 6vw, 94px);
+  flex: none;
+}
+.pr-art g {
+  transform-origin: center;
+  transform: scale(0.88) rotate(-7deg);
+  filter: drop-shadow(0 4px 3px #182d5220);
+  transition: transform 0.25s ease;
+}
+.pr-tiles button:nth-child(even) .pr-art g {
+  transform: scale(0.88) rotate(7deg);
+}
+.pr-tiles b,
+.pr-tiles small {
+  display: block;
+}
+.pr-tiles b {
+  font-weight: 810;
+  font-size: clamp(17px, 1.45vw, 22px);
+  line-height: 1.65;
+}
+.pr-tiles small {
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--muted);
+  text-align: right;
+}
+.pr-tiles .icon {
+  margin-inline-start: auto;
+  width: 23px;
+  margin-inline-end: 5px;
+}
+@media (hover: hover) {
+  .pr-tiles button:hover {
+    border-color: var(--accent);
+    box-shadow: 0 8px 20px #1524450c;
+  }
+  .pr-tiles button:hover .pr-art g {
+    transform: scale(0.96);
+  }
+}
+@media (max-width: 990px) {
+  .pr-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .pr-tiles {
+    gap: 10px;
+  }
+  .pr-tiles button {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 11px;
+    border-radius: 16px;
+  }
+  .pr-tiles .icon {
+    display: none;
+  }
+  .pr-art {
+    width: 66px;
+  }
+  .pr-tiles b {
+    font-size: 16px;
+  }
+  .pr-tiles small {
+    font-size: 13px;
+  }
+  #projects h2 {
+    font-size: 24px;
+    gap: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .pr-tiles b {
+    font-size: 15px;
+  }
+  .pr-tiles button {
+    padding: 9px;
+  }
+}

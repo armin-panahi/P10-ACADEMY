@@ -38,6 +38,7 @@ function validUser(u) {
         new Set(x.steps).size === x.steps.length &&
         x.steps.every(validHash),
     ) &&
+    (u.study === undefined || (time(u.study?.day) && time(u.study.count))) &&
     Array.isArray(u.history) &&
     u.history.length <= 100 &&
     u.history.every(

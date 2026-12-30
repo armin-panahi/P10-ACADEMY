@@ -1,3 +1,4 @@
+import { pathWorkshop } from './path-workshop.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -152,10 +153,22 @@ function showCourse(item, site) {
   )
 }
 function showPath(item, site) {
+  const { exercises, quiz, custom } = pathWorkshop(item)
   const lessons = item.steps
-    .map(
-      ([title, text], i) =>
-        '<li><label><span class="step-index">' +
+    .map(([title, text], i) => {
+      const [label, task, slug] = exercises[i]
+      const practice = slug
+        ? '<a class="other" href="/?project=' +
+          slug +
+          '#projects">باز کردن پروژهٔ تعاملی' +
+          arrow +
+          '</a>'
+        : ''
+      return (
+        '<li id="step-' +
+        (i + 1) +
+        '" tabindex="-1">' +
+        '<label><span class="step-index" aria-hidden="true">' +
         fa(i + 1) +
         '</span><span><b>' +
         escape(title) +
@@ -171,18 +184,51 @@ function showPath(item, site) {
         escape(item.title) +
         '" aria-label="تکمیل ' +
         escape(title) +
-        '"></label></li>',
-    )
+        '"></label>' +
+        '<details><summary>تمرین · ' +
+        escape(label) +
+        '</summary>' +
+        paragraph(task) +
+        practice +
+        '</details></li>'
+      )
+    })
     .join('')
   const meter =
     '<progress id="steps-complete" max="' +
     item.steps.length +
-    '" value="0" aria-label="پیشرفت مسیر"></progress><p id="step-summary" role="status"></p><small>پیشرفت مهمان روی همین مرورگر می‌مونه. برای دسترسی از دستگاه‌های دیگه وارد حساب کاربری شو.</small>'
+    '" value="0" aria-label="پیشرفت مسیر"></progress>' +
+    '<p id="step-summary" role="status"></p><a class="other" id="next-step" href="#step-1">ادامهٔ مسیر' +
+    arrow +
+    '</a>' +
+    '<small>پیشرفت مهمان فقط توی همین مرورگر می‌مونه.</small>'
+  const planner =
+    '<label for="weekly-hours">زمان تمرین در هفته</label><output id="weekly-label" for="weekly-hours"></output>' +
+    '<input id="weekly-hours" type="range" min="1" max="14" value="4" aria-describedby="eta-note">' +
+    '<p id="remaining-time" role="status"></p><small id="eta-note">برای این تخمین، هر گام باقی‌مونده رو ۴ ساعت تمرین حساب کردیم.</small>'
+  const check =
+    '<details id="placement"><summary>' +
+    (custom ? 'خودارزیابی مسیر' : 'تعیین سطح اولیه') +
+    ' · ' +
+    fa(quiz.length) +
+    ' سؤال</summary>' +
+    '<small>پاسخ‌ها فقط توی این صفحه بررسی می‌شن و پیشرفتت رو تغییر نمی‌دن.</small>' +
+    '<script id="check-data" type="application/json">' +
+    json({ quiz, custom }) +
+    '</script><div id="check-work"></div></details>'
+  const comparison =
+    site.paths.length > 1
+      ? '<a class="other" href="/?compare=' +
+        item.slug +
+        '#paths">مقایسه با مسیرهای دیگه' +
+        arrow +
+        '</a>'
+      : ''
   return (
     crumbs('/#paths', 'مسیرهای یادگیری', item.title) +
     hero(item, 'path') +
     '<div class="reading-grid"><div>' +
-    heading('نقشهٔ راه', '<ol class="timeline">' + lessons + '</ol>') +
+    heading('نقشهٔ راه', check + '<ol class="timeline">' + lessons + '</ol>') +
     heading('پروژه‌های پیشنهادی', list(item.projects)) +
     heading(
       'دوره‌های مرتبط',
@@ -193,8 +239,12 @@ function showPath(item, site) {
     ) +
     '</div><aside>' +
     heading('پیشرفت مسیر', meter) +
+    '<section class="chapter" id="planner"><h2>برنامهٔ تمرین</h2>' +
+    planner +
+    '</section>' +
     heading('مهارت‌ها', chips(item.skills)) +
     heading('پیش‌نیازها', paragraph(item.prerequisites)) +
+    comparison +
     '<a class="other" href="/#playground">شروع تمرین' +
     arrow +
     '</a></aside></div>'

@@ -411,3 +411,146 @@
     flex: 1 0 100%;
   }
 }
+#planner {
+  flex-basis: 100%;
+  min-width: 0;
+}
+#planner label,
+#weekly-label {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 730;
+}
+#weekly-label {
+  float: left;
+  color: var(--hover);
+}
+#weekly-hours {
+  width: 100%;
+  margin: 6px 0;
+  height: 33px;
+  accent-color: var(--hover);
+  cursor: pointer;
+}
+#remaining-time {
+  font-size: 16px;
+  font-weight: 660;
+}
+#placement {
+  background: var(--pale);
+  border-radius: 16px;
+  padding: 0 16px;
+  margin: 0 0 24px;
+}
+#placement summary,
+.timeline details summary {
+  display: list-item;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.9;
+  margin: 0;
+  letter-spacing: 0;
+  padding: 11px 0;
+  color: var(--hover);
+}
+#check-work {
+  padding-bottom: 18px;
+  margin-top: 14px;
+}
+#check-work form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+#check-work fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+#check-work legend {
+  padding: 0;
+  font-weight: 740;
+  line-height: 1.95;
+  margin-bottom: 7px;
+}
+#check-work label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.8;
+  padding: 8px 10px;
+  border-radius: 11px;
+  color: var(--ink);
+  background: var(--surface);
+  margin: 4px 0;
+  border: 1px solid var(--line);
+}
+#check-work label:has(:checked) {
+  border-color: var(--accent);
+}
+#check-work input {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--hover);
+  padding: 0;
+  min-height: 0;
+}
+#check-work button {
+  justify-self: start;
+  font-size: 16px;
+}
+#check-work .outline {
+  margin-top: 14px;
+}
+.timeline li {
+  padding-bottom: 24px;
+}
+.timeline li:not(:last-child)::before {
+  bottom: -5px;
+}
+.timeline li.current label {
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px #dda11312;
+}
+.timeline li.done:not(:last-child)::before {
+  border-right: 2px solid #29b384;
+}
+.timeline .current .step-index {
+  background: var(--accent);
+  color: #0c1937;
+}
+.timeline details {
+  margin-inline: 66px 6px;
+}
+.timeline details summary {
+  font-size: 15px;
+  padding: 7px 0;
+}
+.timeline details p,
+.timeline .other {
+  font-size: 15px;
+  line-height: 1.85;
+}
+.timeline .other {
+  justify-content: start;
+}
+.timeline li:focus-visible {
+  outline: 2px solid var(--hover);
+  outline-offset: 3px;
+  border-radius: 15px;
+}
+@media (max-width: 650px) {
+  .timeline details {
+    margin-inline: 43px 0;
+  }
+  .timeline li {
+    padding-bottom: 15px;
+  }
+  #placement {
+    padding-inline: 12px;
+  }
+}

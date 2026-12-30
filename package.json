@@ -32,13 +32,15 @@
     "pyodide": "0.29.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@types/jalaali-js": "^1.2.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^6.3.0",
     "playwright-core": "1.66.1",
     "typescript": "^5.9.3",

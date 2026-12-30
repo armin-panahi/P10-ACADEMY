@@ -209,14 +209,16 @@ export function mountLab(container: HTMLElement) {
   select.onchange = () => mission(select.value)
   next.onclick = () => mission(exercises[(exercises.indexOf(current) + 1) % exercises.length]!.id)
   el('#lab-reset').onclick = () => {
-    if (
-      files.some((file) => draft[file] !== current[file]) &&
-      !confirm('تغییرات همین تمرین پاک بشه؟')
-    )
+    if (files.some((file) => draft[file] !== current[file]) && !confirm('تغییرات همین تمرین پاک بشه؟'))
       return
     drafts.delete(current.id)
     mission(current.id)
   }
   score()
   mission(current.id)
+  return (id: string) => {
+    if (!exercises.some((exercise) => exercise.id === id)) return
+    if (current.id !== id) mission(id)
+    editor.focus({ preventScroll: true })
+  }
 }
