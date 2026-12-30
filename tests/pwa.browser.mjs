@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { responsiveFixture, verifyResponsive } from './responsive.mjs'
+import { registerMembers } from './member.browser.mjs'
 import { registerPlans } from './plan-workflow.mjs'
 
 const pass = randomUUID()
@@ -189,6 +190,8 @@ async function preview(t, port, seed, fixedTime) {
     env: {
       ...process.env,
       P10_PREVIEW_DATA_FILE: data,
+      P10_SMS_URL: '',
+      P10_SMS_TOKEN: '',
       ADMIN_PASSWORD: pass,
       ADMIN_SECRET: randomUUID(),
     },
@@ -203,7 +206,8 @@ async function preview(t, port, seed, fixedTime) {
     }
     rmSync(data + '.videos', { recursive: true, force: true })
     rmSync(data + '.vault', { recursive: true, force: true })
-    rmSync(data + '.requests.local', { force: true })
+    for (const section of ['requests', 'traffic', 'members', 'site'])
+      rmSync(data + '.' + section + '.local', { force: true })
     try {
       unlinkSync(data)
     } catch (e) {
@@ -293,6 +297,7 @@ const heldMonday = {
   topic: 'توابع',
   homework: '',
 }
+registerMembers(test, preview)
 registerPlans({ test, assert, preview, click, saveDialog, weeklySeed, weeklyStudent, weeklyId })
 const receipt = (lessonId) => ({
   id: randomUUID(),
@@ -1439,7 +1444,10 @@ test(
     const home = await page.goto(base + '/')
     assert.equal(home.status(), 200)
     assert.doesNotMatch(home.headers()['x-robots-tag'] ?? '', /noindex/i)
-    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://p10academy.ir/')
+    assert.equal(
+      await page.locator('link[rel=canonical]').getAttribute('href'),
+      'https://p10academy.ir/',
+    )
     assert.match(await page.locator('h1').innerText(), /برنامه‌نویسی/)
     await verifyLayout(page)
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
@@ -1665,7 +1673,10 @@ test(
     await result.locator('#apply-path').click()
     const signup = page.locator('#signup')
     await signup.waitFor()
-    assert.equal(await signup.locator('[name=course]').inputValue(), 'کلاس خصوصی برنامه‌نویسی · طراحی سایت')
+    assert.equal(
+      await signup.locator('[name=course]').inputValue(),
+      'کلاس خصوصی برنامه‌نویسی · طراحی سایت',
+    )
     await signup.locator('.close').click()
     await signup.waitFor({ state: 'hidden' })
 
@@ -1698,5 +1709,82 @@ test(
     assert.deepEqual(requests, [])
     assert.deepEqual(errors, [])
     await visitor.close()
+  },
+)
+
+test('teacher publishes a draft to the magazine, search and sitemap', { timeout: 60000 }, async (t) => {
+  const { p, browser, base } = await preview(t, '4348')
+  await click(p, 'تنظیمات')
+  await click(p, 'مدیریت وب‌سایت')
+  const manager = p.locator('.site-manager')
+  await click(manager, 'مقاله‌ها')
+  await click(manager, 'افزودن')
+  const title = 'تمرین انتخاب رنگ'
+  await manager.getByLabel('عنوان مقاله').fill(title)
+  await manager.getByLabel('نشانی کوتاه').fill('color')
+  await manager.getByLabel('دستهٔ مقاله').fill('پایتون')
+  await manager.getByLabel('خلاصهٔ مقاله').fill('آموزش سادهٔ رنگ‌ها')
+  await manager.getByLabel('متن مقاله').fill('## مثال\n```html\n<h2>عنوان</h2>\n```')
+  await click(manager, 'ذخیره تغییرات')
+  await manager.locator('.site-saved').waitFor()
+  const link = base + '/magazine/color'
+  assert.equal((await fetch(link)).status, 404)
+  const xml = () => fetch(base + '/sitemap.xml').then((r) => r.text())
+  assert.ok(!(await xml()).includes('magazine/color'))
+  await manager.locator('.site-entry').filter({ hasText: title }).click()
+  await manager.getByLabel('انتشار در سایت').check()
+  await click(manager, 'ذخیره تغییرات')
+  await manager.locator('.site-saved').waitFor()
+  assert.ok((await xml()).includes('magazine/color'))
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } })
+  page.setDefaultTimeout(10000)
+  await page.goto(base)
+  await page.locator('#latest a[href="/magazine/color"]').waitFor()
+  await page.keyboard.press('Control+k')
+  await page.locator('#finder input').fill(title)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(link)
+  assert.equal(await page.locator('pre code').innerText(), '<h2>عنوان</h2>')
+  assert.equal(await page.locator('.prose h2').count(), 1)
+  await page.locator('aside a[href="#part-1"]').click()
+  await verifyLayout(page)
+  await page.goto(base + '/magazine')
+  await page.locator('.reader-search input').fill('ناشناخته')
+  assert.equal(await page.locator('[data-post]:visible').count(), 0)
+  await page.locator('.reader-search input').fill('رنگ')
+  assert.equal(await page.locator('[data-post]:visible').count(), 1)
+  await page.goto(base + '/courses/python')
+  await page.locator('.topic-ctas .yellow').click()
+  await page.locator('#signup[open]').waitFor()
+  assert.equal(await page.locator('#signup select').inputValue(), 'برنامه‌نویسی پایتون')
+  await page.close()
+})
+
+test(
+  'practice assets load on demand and both Python and web challenges run in isolation',
+  { timeout: 80000 },
+  async (t) => {
+    const { ctx, base } = await preview(t, '4349')
+    const page = await ctx.newPage()
+    const assets = []
+    page.on('request', (req) => {
+      if (req.url().includes('/lab/runtime/')) assets.push(req.url())
+    })
+    await page.goto(base)
+    await page.locator('#open-lab').click()
+    await page.locator('#lab-source').fill('print(2 + 8)')
+    assert.equal(assets.length, 0)
+    await page.locator('#lab-run').click()
+    await page.locator('#lab-feedback[data-state="success"]').waitFor({ timeout: 30000 })
+    assert.equal((await page.locator('#lab-output').innerText()).trim(), '10')
+    assert.ok(assets.some((url) => url.endsWith('.wasm')))
+    await page.locator('#lab-web').click()
+    await page.locator('#lab-source').fill('<h1>پی‌تن</h1>')
+    await page.locator('#lab-run').click()
+    await page.locator('#lab-feedback[data-state="success"]').waitFor()
+    assert.equal(await page.frameLocator('.lab-frame iframe').locator('h1').innerText(), 'پی‌تن')
+    assert.equal(await page.locator('.lab-frame iframe').getAttribute('sandbox'), 'allow-scripts')
+    await page.setViewportSize({ width: 320, height: 680 })
+    await verifyLayout(page)
   },
 )

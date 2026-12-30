@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
+  Globe2,
+  Users,
+  ChartNoAxesCombined,
   LockKeyhole,
   Download,
   FileUp,
@@ -28,6 +31,9 @@ import { setTheme, usePwa } from './install'
 import { OfflineSettings, InstallGuide } from './Pwa'
 import { OfflineComparison } from './OfflineComparison'
 import { EnrollmentRequests } from './EnrollmentRequests'
+import { SiteManager } from './SiteManager'
+import { MembersAdmin } from './MembersAdmin'
+import { SiteStats } from './SiteStats'
 import type { Device } from './useAcademy'
 
 export type SecurityAction = 'password' | 'revoke' | 'restore' | 'enable2fa' | 'disable2fa'
@@ -36,7 +42,17 @@ export type SecurityProps = {
   secure: (action: SecurityAction, payload: object) => Promise<boolean>
 }
 type Auto = { dir: FileSystemDirectoryHandle; key: BackupKey; session: string }
-type Mode = 'main' | SecurityAction | 'download' | 'auto' | 'install' | 'offline' | 'requests'
+type Mode =
+  | 'main'
+  | SecurityAction
+  | 'download'
+  | 'auto'
+  | 'install'
+  | 'offline'
+  | 'requests'
+  | 'website'
+  | 'members'
+  | 'traffic'
 type Props = SecurityProps & {
   device: Device
   startOffline: boolean
@@ -77,6 +93,9 @@ export function useAutoBackup(data: Data) {
 }
 const titles = {
   main: 'تنظیمات',
+  website: 'مدیریت وب‌سایت',
+  members: 'حساب‌های عمومی',
+  traffic: 'آمار وب‌سایت',
   password: 'تغییر رمز عبور',
   revoke: 'خروج از دستگاه‌های دیگر',
   enable2fa: 'فعال‌سازی ورود دومرحله‌ای',
@@ -108,6 +127,9 @@ export function Settings({
   clear,
   success,
 }: Props) {
+  const [dirty, onDirty] = useState(false)
+  const canLeave = () =>
+    !dirty || window.confirm('تغییرات وب‌سایت هنوز ذخیره نشده. بدون ذخیره خارج می‌شوید؟')
   const [mode, setMode] = useState<Mode>(startOffline ? 'offline' : 'main')
   const pwa = usePwa()
   const [problem, setProblem] = useState('')
@@ -117,6 +139,8 @@ export function Settings({
   const [lead, setLead] = useState(reminderPreference())
   const [otp, setOtp] = useState<TOTP>()
   function go(m: Mode) {
+    if (!canLeave()) return
+    onDirty(false)
     clear()
     setProblem('')
     setPreview(undefined)
@@ -129,7 +153,16 @@ export function Settings({
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (mode === 'main' || mode === 'install' || mode === 'offline' || mode === 'requests') return
+    if (
+      mode === 'main' ||
+      mode === 'install' ||
+      mode === 'offline' ||
+      mode === 'requests' ||
+      mode === 'website' ||
+      mode === 'members' ||
+      mode === 'traffic'
+    )
+      return
     const form = new FormData(e.currentTarget)
     const field = (n: string) => String(form.get(n) ?? '')
     clear()
@@ -208,7 +241,11 @@ export function Settings({
   }
   function item(m: Mode, Icon: typeof Download, suffix?: string) {
     return (
-      <button className="option" onClick={() => go(m)}>
+      <button
+        className="option"
+        disabled={device.disconnected && ['website', 'members', 'traffic'].includes(m)}
+        onClick={() => go(m)}
+      >
         <Icon />
         <span>{titles[m]}</span>
         {suffix && <small>{suffix}</small>}
@@ -219,10 +256,20 @@ export function Settings({
   const exportMode = mode === 'download' || mode === 'auto'
   const unlock = mode === 'restore' && !preview
   return (
-    <Modal title={titles[mode]} close={close} error={problem || error} busy={busy || wait}>
+    <Modal
+      title={titles[mode]}
+      close={() => {
+        if (canLeave()) close()
+      }}
+      error={problem || error}
+      busy={busy || wait}
+    >
       {mode === 'main' ? (
         <div className="options">
           {item('requests', Inbox)}
+          {item('website', Globe2)}
+          {item('members', Users)}
+          {item('traffic', ChartNoAxesCombined)}
           <button
             className="option"
             onClick={() => {
@@ -299,9 +346,24 @@ export function Settings({
             <ArrowRight />
             بازگشت به تنظیمات
           </button>
-          {mode === 'requests' ? (
+          {mode === 'website' || mode === 'members' || mode === 'traffic' ? (
+            <>
+              {(!pwa.online || device.disconnected) && (
+                <p role="status">برای ذخیرهٔ تغییرات به اینترنت وصل شوید.</p>
+              )}
+              {mode === 'website' ? (
+                <SiteManager setWait={setWait} onDirty={onDirty} />
+              ) : mode === 'members' ? (
+                <MembersAdmin students={data.students} setWait={setWait} />
+              ) : (
+                <SiteStats />
+              )}
+            </>
+          ) : mode === 'requests' ? (
             device.disconnected || !pwa.online ? (
-              <p>برای مشاهدهٔ درخواست‌های عضویت، اتصال به اینترنت و وضعیت همگام‌سازی پنل را بررسی کنید.</p>
+              <p>
+                برای مشاهدهٔ درخواست‌های عضویت، اتصال به اینترنت و وضعیت همگام‌سازی پنل را بررسی کنید.
+              </p>
             ) : (
               <EnrollmentRequests busy={busy || wait} setWait={setWait} />
             )

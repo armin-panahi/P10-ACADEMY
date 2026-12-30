@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
+import { defaultSite, publicSite } from '../server/site-model.mjs'
+import { sitemap, renderPage } from '../server/public-pages.mjs'
+
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
 const home = read('index.html')
 
@@ -23,7 +26,10 @@ test('only the standalone connection checker permits its two pinned inline block
   for (const tag of ['script', 'style']) {
     const block = html.split('<' + tag + '>')[1].split('</' + tag + '>')[0]
     const digest = createHash('sha256').update(block).digest('base64')
-    assert.ok(policy.includes(tag + "-src 'sha256-" + digest + "';"), 'Update the ' + tag + ' CSP digest')
+    assert.ok(
+      policy.includes(tag + "-src 'sha256-" + digest + "';"),
+      'Update the ' + tag + ' CSP digest',
+    )
   }
   for (const path of ['/', '/panel.html', '/api/requests', '/sw.js', '/assets/index.js']) {
     const servicePolicy = policyFor(path)
@@ -38,13 +44,20 @@ test('only the standalone connection checker permits its two pinned inline block
   assert.equal(cors[0].headers['Access-Control-Allow-Credentials'], undefined)
 })
 
-test('canonical page, search metadata and the public sitemap agree on the sole public URL', () => {
+test('canonical page, search metadata and the public sitemap agree on the public URLs', () => {
   const url = 'https://p10academy.ir/'
   assert.equal(home.match(/rel="canonical" href="([^"]+)"/)?.[1], url)
   assert.equal(home.match(/property="og:url" content="([^"]+)"/)?.[1], url)
   assert.match(read('public/robots.txt'), /^Sitemap: https:\/\/p10academy\.ir\/sitemap\.xml\s*$/m)
-  const locations = [...read('public/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)]
-  assert.deepEqual(locations.map((match) => match[1]), [url])
+  const published = publicSite(defaultSite())
+  const locations = [...sitemap(published).matchAll(/<loc>(.*?)<\/loc>/g)]
+  assert.equal(locations[0][1], url)
+  assert.equal(locations.length, 17)
+  for (const [, entry] of locations.slice(1)) {
+    const page = renderPage(new URL(entry).pathname, published)
+    assert.equal(page.status, 200)
+    assert.ok(page.html.includes('rel="canonical" href="' + entry + '"'))
+  }
 
   const data = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   const site = data['@graph'].find((node) => node['@type'] === 'WebSite')
@@ -62,4 +75,34 @@ test('each planned course is labeled as upcoming and has a matching request opti
   assert.equal((home.match(/class="soon">به‌زودی</g) || []).length, courses.length)
   assert.doesNotMatch(home, /<(?:iframe|video)\b/i)
   assert.doesNotMatch(home, /(?:src|href)="https?:\/\/(?!p10academy\.ir\/)/i)
+})
+
+test('reading pages show only published content, escape code and return a genuine 404', () => {
+  const site = defaultSite()
+  const article = {
+    title: 'الگوی رنگ',
+    slug: 'color',
+    category: 'وب',
+    summary: 'آموزش رنگ',
+    image: '',
+    seoTitle: '',
+    seoDescription: '',
+    published: true,
+    date: '2026-10-10',
+    body: '## نمونه\n```html\n<script>document.body.remove()</script>\n```',
+  }
+  site.articles.push(article, { ...article, title: 'نمونهٔ پیش‌نویس', slug: 'draft', published: false })
+  site.courses[0].status = 'draft'
+  const visible = publicSite(site)
+  const { html } = renderPage('/magazine/color', visible)
+  assert.ok(html.includes('&lt;script&gt;document.body.remove()&lt;/script&gt;'))
+  assert.ok(html.includes('href="#part-1"'))
+  assert.ok(html.includes('BlogPosting'))
+  assert.ok(!html.includes('نمونهٔ پیش‌نویس'))
+  assert.ok(!sitemap(visible).includes('/courses/python'))
+  for (const path of ['/courses/python', '/magazine/draft', '/paths/removed']) {
+    const page = renderPage(path, visible)
+    assert.equal(page.status, 404)
+    assert.match(page.html, /content="noindex,follow"/)
+  }
 })

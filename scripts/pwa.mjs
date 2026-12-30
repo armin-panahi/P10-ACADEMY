@@ -23,6 +23,11 @@ const publicFiles = [
   'buddy.webp',
   'paths.webp',
   'appearance.js',
+  'traffic.js',
+  'explore.js',
+  'explore.css',
+  'members.js',
+  'members.css',
   'courses.webp',
 ]
 

@@ -1,0 +1,207 @@
+body:has(.public-member[open]) {
+  overflow: hidden;
+}
+dialog.public-member {
+  --m-ink: #101d39;
+  --m-tone: #4d5e79;
+  --m-bg: #fff;
+  --m-pale: #f4f7fc;
+  --m-line: #cdd7e8;
+  background: var(--m-bg);
+  color: var(--m-ink);
+  font: inherit;
+  width: min(94%, 510px);
+  max-width: 94%;
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--m-line);
+  border-radius: 22px;
+  padding: 0 24px 20px;
+  margin: auto;
+  box-shadow: 0 18px 95px #0e173037;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+[data-theme='dark'] dialog.public-member {
+  --m-ink: #f3f6ff;
+  --m-tone: #c5d2ec;
+  --m-bg: #10182b;
+  --m-pale: #202e4c;
+  --m-line: #455879;
+  color-scheme: dark;
+}
+.public-member::backdrop {
+  background: #07183199;
+  backdrop-filter: blur(4px);
+}
+.public-member .m-title,
+.public-member .m-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.public-member .m-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--m-bg);
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--m-line);
+  margin-bottom: 16px;
+}
+.public-member h2 {
+  margin: 0;
+  line-height: 1.6;
+  font-size: 21px;
+  font-weight: 840;
+  color: var(--m-ink);
+}
+.public-member button,
+.public-member input {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  background: var(--m-pale);
+  cursor: pointer;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.public-member button:hover {
+  border-color: #e9ab18;
+}
+.public-member .m-close {
+  width: 44px;
+  padding: 0;
+  font: 500 27px/1 sans-serif;
+}
+.public-member .m-content,
+.public-member form,
+.public-member .m-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  margin: 0;
+}
+.public-member p,
+.public-member .m-row span {
+  color: var(--m-tone);
+  font-size: 15px;
+  line-height: 1.95;
+  margin: 0;
+}
+.public-member p.m-note {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--m-pale);
+  font-size: 14px;
+}
+.public-member label {
+  display: grid;
+  gap: 5px;
+  font-weight: 710;
+  font-size: 15px;
+}
+.public-member input {
+  background: var(--m-bg);
+  cursor: text;
+  padding: 9px 13px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 500;
+  min-width: 0;
+  border-color: var(--m-line);
+  margin: 0;
+}
+.public-member bdi,
+.public-member input[type='tel'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.public-member input[readonly] {
+  background: var(--m-pale);
+}
+.public-member .m-primary,
+.public-member .m-tabs [aria-pressed='true'] {
+  background: #ffc313;
+  color: #101c35;
+}
+.public-member .m-primary {
+  min-height: 49px;
+}
+.public-member .m-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.public-member .m-tabs button {
+  font-size: 14px;
+  min-height: 41px;
+  padding: 6px 11px;
+  flex: auto;
+}
+.public-member .m-row {
+  border-top: 1px solid var(--m-line);
+  padding: 10px 0;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+.public-member a,
+.public-member .m-link {
+  display: block;
+  color: var(--m-ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  background: none;
+}
+.public-member .m-content > a {
+  text-align: center;
+}
+.public-member .m-link {
+  font-size: 14px;
+  padding-inline: 8px;
+}
+.public-member[aria-busy] .m-content {
+  opacity: 0.7;
+  pointer-events: none;
+}
+.public-member p.m-status:not(:empty) {
+  font-weight: 720;
+  padding: 8px 12px;
+  background: var(--m-pale);
+  margin-top: 8px;
+  border-inline-start: 4px solid #ffc313;
+}
+.member-toast {
+  position: fixed;
+  inset: auto 50% 20px auto;
+  transform: translateX(50%);
+  z-index: 1000;
+  width: max-content;
+  max-width: 90vw;
+  background: #142442;
+  color: white;
+  border: 1px solid #4d637d;
+  border-radius: 15px;
+  padding: 12px 19px;
+  font-size: 15px;
+  box-shadow: 0 6px 18px #131c3224;
+  margin: 0;
+  pointer-events: none;
+}
+@media (max-width: 470px) {
+  dialog.public-member {
+    padding-inline: 16px;
+  }
+  .public-member h2 {
+    font-size: 18px;
+  }
+  .public-member .m-tabs button {
+    font-size: 13px;
+  }
+}

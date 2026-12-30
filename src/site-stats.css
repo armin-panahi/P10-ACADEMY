@@ -1,0 +1,117 @@
+dialog[open]:has(.site-stats) {
+  width: min(620px, 94vw);
+}
+.site-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.site-stats .stats-tools,
+.stats-tools > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.site-stats .stats-tools {
+  justify-content: space-between;
+}
+.site-stats .stats-tools button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.stats-tools svg {
+  width: 18px;
+}
+.site-stats dl,
+.stats-period {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.stats-period {
+  padding: 4px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 14px;
+  gap: 2px;
+}
+.stats-period button {
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.stats-period button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 5px #12223f15;
+  font-weight: 750;
+}
+.site-stats dl div,
+.site-stats section,
+.site-stats details {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.site-stats dl div {
+  text-align: center;
+  padding: 10px 2px;
+}
+.site-stats dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.site-stats dd {
+  margin: 3px 0 0;
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.site-stats h3,
+.site-stats summary {
+  font-size: 15px;
+  font-weight: 750;
+  margin: 0;
+}
+.site-stats summary {
+  cursor: pointer;
+  margin-block: -10px;
+  min-height: 44px;
+  line-height: 44px;
+}
+.site-stats ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.site-stats li {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(2em, auto);
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.site-stats li b {
+  text-align: end;
+}
+.site-stats meter {
+  width: 100%;
+  height: 16px;
+  border: 0;
+  background: none;
+}
+.site-stats meter::-webkit-meter-bar {
+  border: none;
+  background: var(--line);
+}
+.site-stats meter::-webkit-meter-optimum-value {
+  border-radius: 12px;
+  background: #d9941b;
+}
+.site-stats meter::-moz-meter-bar {
+  border-radius: 12px;
+  background: #d9941b;
+}

@@ -1,7 +1,8 @@
+import type { Path } from './site-types'
 import { paths, questions, recommend } from './learning'
 
 /** One shared dialog for exploring a path or choosing one by answering four local questions. */
-export function bindRoadmap(onRequest: (title: string) => void) {
+export function bindRoadmap(onRequest: (title: string) => void, available: () => Path[] | undefined) {
   const dialog = document.querySelector<HTMLDialogElement>('#roadmap')!
   const wizard = dialog.querySelector<HTMLElement>('#wizard')!
   const form = dialog.querySelector<HTMLFormElement>('#choices')!
@@ -19,8 +20,26 @@ export function bindRoadmap(onRequest: (title: string) => void) {
     focus.focus({ preventScroll: true })
   }
 
-  function showPath(index: number, reason?: string) {
-    const path = paths[index]!
+  const codes = ['python', 'web', 'frontend', 'backend', 'ai', 'tools']
+  function showPath(code: string, reason?: string) {
+    const catalog = available()
+    const match = catalog?.find((x) => x.slug === code)
+    if (catalog && !match) {
+      if (!catalog.length) return
+      code = catalog[0]!.slug
+      reason = 'مسیر پیشنهادی فعلاً در دسترس نیست. این مسیر هم برای بررسی در دسترسه.'
+    }
+    const selected = match || catalog?.[0]
+    const path = selected || paths[codes.indexOf(code)]!
+    const index = selected
+      ? ['python', 'html', 'react', 'db', 'ai', 'git'].indexOf(
+          selected.art === 'js' ? 'react' : selected.art,
+        )
+      : codes.indexOf(code)
+    const open = result.querySelector<HTMLAnchorElement>('.full-path')!
+    open.href = '/paths/' + code
+    open.dataset.trackCode = code
+    window.dispatchEvent(new CustomEvent('p10-view-path', { detail: code }))
     const title = result.querySelector('h2')!
     result.querySelector('.path-icon')!.className = 'path-icon art-' + index
     title.textContent = path.title
@@ -92,7 +111,7 @@ export function bindRoadmap(onRequest: (title: string) => void) {
     remember()
     if (step < questions.length - 1) return showQuestion(step + 1)
     const { index, reason } = recommend(answers)
-    showPath(index, reason)
+    showPath(codes[index]!, reason)
   }
   form.querySelector<HTMLButtonElement>('.back')!.onclick = () => {
     remember()
@@ -104,7 +123,8 @@ export function bindRoadmap(onRequest: (title: string) => void) {
   }
   result.querySelector<HTMLButtonElement>('#restart')!.onclick = start
   document.querySelector<HTMLButtonElement>('#guide')!.onclick = start
-  document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((button) => {
-    button.onclick = () => showPath(Number(button.dataset.track))
+  document.querySelector('.path-grid')!.addEventListener('click', (e) => {
+    const button = (e.target as Element).closest<HTMLElement>('[data-track]')
+    if (button?.dataset.code) showPath(button.dataset.code)
   })
 }

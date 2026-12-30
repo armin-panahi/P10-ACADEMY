@@ -1,0 +1,66 @@
+.member-admin,
+.member-admin-row,
+.member-otp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.member-admin button {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.member-admin-row {
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}
+.member-admin-row bdi {
+  direction: ltr;
+  text-align: right;
+  font-weight: 700;
+}
+.member-admin-tools,
+.member-admin-switch,
+.member-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.member-confirm button,
+.member-admin-switch button {
+  flex: 1 1 124px;
+}
+.member-admin-switch {
+  background: var(--line);
+  border-radius: 14px;
+  padding: 4px;
+}
+.member-admin-switch button {
+  border-radius: 10px;
+  font-weight: 700;
+}
+.member-admin-switch [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+}
+.member-otp {
+  padding: 16px;
+  border: 1px solid #d59d33;
+  border-radius: 16px;
+  text-align: center;
+}
+.member-otp code {
+  font: bold 1.65rem monospace;
+  letter-spacing: 5px;
+}
+.member-admin input,
+.member-admin select {
+  max-width: 100%;
+  width: 100%;
+}
+.member-admin [role='alert'] {
+  color: var(--danger, #b43232);
+}

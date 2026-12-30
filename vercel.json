@@ -6,15 +6,15 @@
       "src": "/(.*)",
       "headers": {
         "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer"
       },
       "continue": true
     },
     {
-      "src": "/(?!connect\\.html$)(.*)",
+      "src": "/(?!connect\\.html$|lab/runner\\.html$)(.*)",
       "headers": {
-        "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://vercel.com/api/blob/ https://*.blob.vercel-storage.com; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+        "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://vercel.com/api/blob/ https://*.blob.vercel-storage.com; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+        "X-Frame-Options": "DENY"
       },
       "continue": true
     },
@@ -23,7 +23,17 @@
       "headers": {
         "Content-Security-Policy": "default-src 'none'; script-src 'sha256-2k6GdzOs67TRCUC/uxoy/Rfe9FHNfo5XYjLbTv5wDyA='; style-src 'sha256-2aSU4URlK25eEf4cjry0n1aHU3nsBd/IttL8em2f0ag='; connect-src https://p10academy.ir https://p10-academy.vercel.app; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         "X-Robots-Tag": "noindex, nofollow",
-        "Cache-Control": "no-cache"
+        "Cache-Control": "no-cache",
+        "X-Frame-Options": "DENY"
+      },
+      "continue": true
+    },
+    {
+      "src": "/lab/runner\\.html",
+      "headers": {
+        "X-Frame-Options": "SAMEORIGIN",
+        "Content-Security-Policy": "default-src 'none'; script-src 'sha256-zbSL6P5pLDdGCoD2yXfJnLz/kIEMk64HTh8+WGjB3tc=' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; sandbox allow-scripts",
+        "X-Robots-Tag": "noindex, nofollow"
       },
       "continue": true
     },
@@ -91,6 +101,15 @@
         "X-Robots-Tag": "noindex, nofollow"
       },
       "dest": "/panel.html"
+    },
+    {
+      "src": "/((?:courses|paths|magazine)/[a-z0-9-]{1,64}|magazine|about|contact|privacy|terms|sitemap\\.xml)/?",
+      "dest": "/api/pages?path=$1"
     }
-  ]
+  ],
+  "functions": {
+    "api/pages.js": {
+      "includeFiles": "index.html"
+    }
+  }
 }

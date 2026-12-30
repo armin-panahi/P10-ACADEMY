@@ -24,9 +24,12 @@
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^6.0.0",
     "@vercel/blob": "^3.0.1",
+    "highlight.js": "11.13.0",
     "jalaali-js": "^1.2.8",
+    "linkedom": "0.18.15",
     "lucide-react": "^1.96.0",
     "otpauth": "^9.6.0",
+    "pyodide": "0.29.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

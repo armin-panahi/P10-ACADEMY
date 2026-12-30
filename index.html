@@ -49,6 +49,11 @@
         ]
       }
     </script>
+    <link rel="stylesheet" href="/explore.css" />
+    <link rel="stylesheet" href="/members.css" />
+    <script type="module" src="/explore.js"></script>
+    <script type="module" src="/traffic.js"></script>
+    <script type="module" src="/members.js"></script>
     <script type="module" src="/src/landing.ts"></script>
   </head>
   <body id="top">
@@ -85,7 +90,7 @@
           <a href="#paths">مسیرهای یادگیری</a>
           <a href="#private">کلاس خصوصی</a>
           <a href="#playground">کدنویسی آنلاین</a>
-          <a href="#about">دربارهٔ ما</a>
+          <a href="/magazine">مجله</a>
         </nav>
         <div class="actions">
           <a href="/?view=student" data-login
@@ -94,11 +99,11 @@
               <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></svg
             >ورود</a
           >
-          <button class="btn navy" data-signup>
+          <button class="btn navy" data-member>
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <circle cx="9" cy="7" r="4" />
               <path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m1-12h6m-3 3V6" /></svg
-            >ثبت‌نام
+            ><span data-member-label>ثبت‌نام</span>
           </button>
           <button id="theme" aria-label="حالت تاریک" aria-pressed="false">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -110,9 +115,30 @@
               />
             </svg>
           </button>
+          <button id="find" aria-label="جست‌وجو در آکادمی" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2.25 5.75L22 22" />
+            </svg>
+          </button>
         </div>
       </div>
     </header>
+    <dialog id="finder" aria-labelledby="finder-title">
+      <button class="close" aria-label="بستن">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+      </button>
+      <h2 id="finder-title">جست‌وجو در آکادمی</h2>
+      <input
+        type="search"
+        aria-label="عنوان دوره، مسیر یا مقاله"
+        placeholder="دوره، مسیر یادگیری یا مقاله…"
+        maxlength="80"
+        autocomplete="off"
+        autofocus
+      />
+      <p role="status"></p>
+      <div class="matches"></div>
+    </dialog>
     <main id="content">
       <section class="wrap hero" aria-labelledby="heading">
         <div>
@@ -170,22 +196,37 @@
             </button>
           </div>
           <div class="path-grid">
-            <button data-track="0" aria-label="مسیر شروع برنامه‌نویسی" aria-haspopup="dialog">
+            <button
+              data-track="0"
+              data-code="python"
+              aria-label="مسیر شروع برنامه‌نویسی"
+              aria-haspopup="dialog"
+            >
               <span class="path-icon art-0" aria-hidden="true"></span>شروع برنامه‌نویسی
             </button>
-            <button data-track="1" aria-label="مسیر طراحی سایت" aria-haspopup="dialog">
+            <button data-track="1" data-code="web" aria-label="مسیر طراحی سایت" aria-haspopup="dialog">
               <span class="path-icon art-1" aria-hidden="true"></span>طراحی سایت
             </button>
-            <button data-track="2" aria-label="مسیر فرانت‌اند" aria-haspopup="dialog">
+            <button
+              data-track="2"
+              data-code="frontend"
+              aria-label="مسیر فرانت‌اند"
+              aria-haspopup="dialog"
+            >
               <span class="path-icon art-2" aria-hidden="true"></span>فرانت‌اند
             </button>
-            <button data-track="3" aria-label="مسیر بک‌اند" aria-haspopup="dialog">
+            <button data-track="3" data-code="backend" aria-label="مسیر بک‌اند" aria-haspopup="dialog">
               <span class="path-icon art-3" aria-hidden="true"></span>بک‌اند
             </button>
-            <button data-track="4" aria-label="مسیر هوش مصنوعی" aria-haspopup="dialog">
+            <button data-track="4" data-code="ai" aria-label="مسیر هوش مصنوعی" aria-haspopup="dialog">
               <span class="path-icon art-4" aria-hidden="true"></span>هوش مصنوعی
             </button>
-            <button data-track="5" aria-label="مسیر ابزارهای توسعه" aria-haspopup="dialog">
+            <button
+              data-track="5"
+              data-code="tools"
+              aria-label="مسیر ابزارهای توسعه"
+              aria-haspopup="dialog"
+            >
               <span class="path-icon art-5" aria-hidden="true"></span>ابزارهای توسعه
             </button>
           </div>
@@ -417,6 +458,13 @@ move(30)</textarea>
             <li><button dir="ltr">jump()</button>یک بار بپر. برای چند پرش، دستور رو تکرار کن.</li>
           </ul>
         </details>
+        <div class="lab-switch">
+          <button class="btn navy" aria-controls="advanced-lab" aria-expanded="false" id="open-lab">
+            تمرین پایتون و طراحی وب
+          </button>
+          <span role="status" id="lab-status"></span>
+        </div>
+        <div id="advanced-lab" hidden></div>
       </section>
       <section class="catalog" id="courses" aria-labelledby="catalog-title">
         <div class="wrap">
@@ -447,7 +495,7 @@ move(30)</textarea>
           </div>
           <p class="sr" id="hits" role="status"></p>
           <div class="catalog-grid">
-            <article data-category="پایتون" data-terms="python برنامه نویسی پایتون">
+            <article data-code="python" data-category="پایتون" data-terms="python برنامه نویسی پایتون">
               <div class="art python" aria-hidden="true"></div>
               <div class="course-info">
                 <h3>
@@ -455,8 +503,17 @@ move(30)</textarea>
                 </h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/python"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
-            <article data-category="فرانت‌اند" data-terms="html5 css3 اچ تی ام ال سی اس اس">
+            <article
+              data-code="html-css"
+              data-category="فرانت‌اند"
+              data-terms="html5 css3 اچ تی ام ال سی اس اس"
+            >
               <div class="art html" aria-hidden="true"></div>
               <div class="course-info">
                 <h3>
@@ -466,8 +523,17 @@ move(30)</textarea>
                 </h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/html-css"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
-            <article data-category="فرانت‌اند" data-terms="javascript js جاوا اسکریپت">
+            <article
+              data-code="javascript"
+              data-category="فرانت‌اند"
+              data-terms="javascript js جاوا اسکریپت"
+            >
               <div class="art js" aria-hidden="true"></div>
               <div class="course-info">
                 <h3>
@@ -477,27 +543,55 @@ move(30)</textarea>
                 </h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/javascript"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
-            <article data-category="فرانت‌اند" data-terms="ری اکت ری‌اکت reactjs">
+            <article data-code="react" data-category="فرانت‌اند" data-terms="ری اکت ری‌اکت reactjs">
               <div class="art react" aria-hidden="true"></div>
               <div class="course-info">
                 <h3><button data-signup data-course="توسعهٔ وب با React">توسعهٔ وب با React</button></h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/react"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
-            <article data-category="بک‌اند" data-terms="بانک اطلاعاتی دیتابیس اس کیو ال database">
+            <article
+              data-code="sql"
+              data-category="بک‌اند"
+              data-terms="بانک اطلاعاتی دیتابیس اس کیو ال database"
+            >
               <div class="art db" aria-hidden="true"></div>
               <div class="course-info">
                 <h3><button data-signup data-course="پایگاه داده و SQL">پایگاه داده و SQL</button></h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/sql"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
-            <article data-category="ابزارهای توسعه" data-terms="گیت گیت‌هاب github terminal">
+            <article
+              data-code="git"
+              data-category="ابزارهای توسعه"
+              data-terms="گیت گیت‌هاب github terminal"
+            >
               <div class="art git" aria-hidden="true"></div>
               <div class="course-info">
                 <h3><button data-signup data-course="کنترل نسخه با Git">کنترل نسخه با Git</button></h3>
                 <span class="soon">به‌زودی</span>
               </div>
+              <a class="detail" href="/courses/git"
+                >معرفی دوره
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 12H4m7-7-7 7 7 7" /></svg
+              ></a>
             </article>
           </div>
           <div class="empty" hidden>
@@ -507,6 +601,14 @@ move(30)</textarea>
           <noscript>برای جست‌وجو و ثبت درخواست، جاوااسکریپت مرورگر را فعال کنید.</noscript>
         </div>
       </section>
+      <section class="wrap public-list" id="latest" hidden>
+        <div class="path-head">
+          <h2>تازه‌های مجله</h2>
+          <a href="/magazine">همهٔ مقاله‌ها</a>
+        </div>
+        <div class="news"></div>
+      </section>
+      <section class="wrap public-list" id="people" hidden></section>
       <div class="wrap intro">
         <section id="about">
           <h2>دربارهٔ پی‌تن آکادمی</h2>
@@ -519,7 +621,7 @@ move(30)</textarea>
             درخواستت رو ثبت کن.
           </p>
           <button class="text-btn" data-signup>
-            درخواست عضویت
+            درخواست کلاس خصوصی
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path d="M20 12H4m7-7-7 7 7 7" />
             </svg>
@@ -564,6 +666,12 @@ move(30)</textarea>
             </p>
           </details>
           <details>
+            <summary>ثبت‌نام چه فرقی با ورود دانش‌آموز داره؟</summary>
+            <p>
+              با ثبت‌نام می‌تونی دوره‌ها و مسیرها رو ذخیره کنی و پیشرفت تمرین‌هات رو ببینی. برای ثبت‌نام با شمارهٔ همراه، کد یک‌بارمصرف می‌گیری. دسترسی به برنامهٔ کلاس و اطلاعات مالی با کد اختصاصی مدرس انجام می‌شه.
+            </p>
+          </details>
+          <details>
             <summary>چطور وارد پنل دانش‌آموز شوم؟</summary>
             <p>
               از <a href="/?view=student">صفحهٔ ورود دانش‌آموز</a> با کدی که مدرس به تو داده وارد شو. اگر
@@ -573,18 +681,36 @@ move(30)</textarea>
         </section>
       </div>
     </main>
-    <footer>
-      <div class="wrap foot">
-        <a href="#top"
-          ><img
-            loading="lazy"
-            src="/p10-logo-reverse.svg"
-            width="118"
-            height="41"
-            alt="پی‌تن آکادمی، بازگشت به بالا" /></a
-        ><a href="#courses">دوره‌ها</a><a href="/?view=student">ورود دانش‌آموز</a
-        ><a href="/?view=teacher">ورود مدرس</a>
-        <a href="/connect.html" rel="nofollow">بررسی اتصال</a>
+    <footer class="hub-foot">
+      <div class="wrap columns">
+        <div>
+          <a href="#top"
+            ><img
+              loading="lazy"
+              src="/p10-logo-reverse.svg"
+              width="130"
+              height="45"
+              alt="پی‌تن آکادمی، بازگشت به بالا"
+          /></a>
+          <p>یادگیری برنامه‌نویسی، قدم‌به‌قدم با ساخت پروژه.</p>
+        </div>
+        <div>
+          <strong>یادگیری</strong><a href="#paths">مسیرهای یادگیری</a><a href="#courses">دوره‌ها</a
+          ><a href="#playground">تمرین کدنویسی</a><a href="/magazine">مجلهٔ آموزشی</a>
+        </div>
+        <div>
+          <strong>آکادمی</strong><a href="/about">دربارهٔ ما</a><a href="/contact">تماس با ما</a
+          ><a href="#faq">سؤالات متداول</a><a href="#private">کلاس خصوصی</a>
+        </div>
+        <div>
+          <strong>دسترسی‌ها</strong
+          ><button data-member><span data-member-label>حساب کاربری</span></button
+          ><a href="/?view=student">ورود دانش‌آموز</a><a href="/?view=teacher">ورود مدرس</a
+          ><a href="/connect.html" rel="nofollow">بررسی اتصال</a>
+        </div>
+      </div>
+      <div class="wrap policies">
+        <a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط استفاده</a>
       </div>
     </footer>
     <dialog id="roadmap" aria-labelledby="road-title">
@@ -627,6 +753,10 @@ move(30)</textarea>
           </div>
         </div>
         <ol></ol>
+        <a class="full-path" href="/paths"
+          >مشاهدهٔ نقشهٔ کامل و ثبت پیشرفت
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+        ></a>
         <div class="road-buttons">
           <button id="apply-path" class="btn yellow">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -641,6 +771,12 @@ move(30)</textarea>
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
       </button>
       <h2 id="login-title">ورود به آکادمی</h2>
+      <button class="choice member-door" data-member>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M8 8a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM4 21q0-7 8-7t8 7" /></svg
+        ><span data-member-label>حساب کاربری</span
+        ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+      </button>
       <a class="choice" href="/?view=student"
         ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
           <path d="m2 9 10-5 10 5-10 5Zm4 2v6q6 5 12 0v-6m4-2v7" /></svg

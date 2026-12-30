@@ -30,6 +30,7 @@ if (!values.local) {
 } else {
   delete process.env.P10_LOCAL_PREVIEW
 }
+const { publicApi } = await import('./public-api.mjs')
 const { default: api } = await import('../api/academy.js')
 const { default: video } = await import('../api/video.js')
 const { default: requests } = await import('../api/requests.js')
@@ -56,12 +57,17 @@ const server = await preview({
           const { pathname, searchParams } = new URL(req.url, 'http://localhost')
           const rule = policies.find(({ src }) => new RegExp('^' + src + '$').test(pathname))
           for (const [key, value] of Object.entries(rule.headers)) res.setHeader(key, value)
-          if (pathname === '/' && !searchParams.has('view') && /^\d+$/.test(searchParams.get('p10-check'))) {
+          if (
+            pathname === '/' &&
+            !searchParams.has('view') &&
+            /^\d+$/.test(searchParams.get('p10-check'))
+          ) {
             for (const [key, value] of Object.entries(probe.headers)) res.setHeader(key, value)
           }
           next()
         })
         server.middlewares.use(routePages)
+        publicApi(server.middlewares)
         server.middlewares.use('/api/academy', api)
         server.middlewares.use('/api/video', video)
         server.middlewares.use('/api/requests', requests)

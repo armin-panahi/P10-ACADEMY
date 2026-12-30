@@ -1917,3 +1917,18 @@ progress::-moz-progress-bar {
     animation: none !important;
   }
 }
+.lab-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 22px;
+}
+#lab-status {
+  font-size: 15px;
+  color: var(--muted);
+}
+#advanced-lab {
+  margin-top: 20px;
+  text-align: start;
+}

@@ -39,7 +39,7 @@ test('PWA manifest preserves the app identity and uses scoped Persian shortcuts'
   ])
 })
 
-test('only the public entry is indexable, while the existing login links enter the private app', () => {
+test('public routes are indexable, while the existing login links enter the private app', () => {
   const home = read('index.html').toString()
   assert.doesNotMatch(home, /noindex/i)
   assert.match(home, /href="\/\?view=student"/)
@@ -57,6 +57,10 @@ test('only the public entry is indexable, while the existing login links enter t
     ['/api/video', false, true],
     ['/assets/index.js?view=public', false, false],
     ['/sitemap.xml', false, false],
+    ['/courses/python', false, false],
+    ['/paths/ai', false, false],
+    ['/magazine', false, false],
+    ['/api/member', false, true],
   ]) {
     const url = new URL(path, 'https://academy.example')
     const matched = routes.filter(
@@ -66,7 +70,15 @@ test('only the public entry is indexable, while the existing login links enter t
     )
     const terminal = matched.find((route) => !route.continue)
     const headers = Object.assign({}, ...matched.map((route) => route.headers))
-    assert.equal(terminal?.dest ?? url.pathname, panel ? '/panel.html' : url.pathname, path)
+    assert.equal(
+      terminal?.dest ?? url.pathname,
+      panel
+        ? '/panel.html'
+        : /^\/(sitemap|courses|paths|magazine)/.test(path)
+          ? '/api/pages?path=$1'
+          : url.pathname,
+      path,
+    )
     assert.equal(headers['X-Robots-Tag'], hidden ? 'noindex, nofollow' : undefined, path)
     assert.equal(headers['X-Frame-Options'], 'DENY', path)
   }

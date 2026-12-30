@@ -1,3 +1,5 @@
+import { populateHome } from './public-home'
+import type { Site } from './site-types'
 import { bindPlayground } from './playground'
 import { bindRoadmap } from './roadmap'
 
@@ -8,6 +10,7 @@ if (query.has('view')) {
   location.replace('/panel.html' + location.search + location.hash)
 } else if (
   !location.hash &&
+  !query.has('apply') &&
   (matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone)
 ) {
@@ -28,62 +31,7 @@ if (query.has('view')) {
 
 const pick = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
-const menu = pick<HTMLButtonElement>('.menu')
-const links = pick('nav')
-const browse = pick<HTMLButtonElement>('#browse')
 const categories = pick('#categories')
-function showCategories(open: boolean) {
-  categories.hidden = !open
-  browse.setAttribute('aria-expanded', String(open))
-}
-function showMenu(open: boolean) {
-  links.classList.toggle('open', open)
-  menu.setAttribute('aria-expanded', String(open))
-  if (!open) showCategories(false)
-}
-menu.onclick = (event) => {
-  const open = !links.classList.contains('open')
-  showMenu(open)
-  // Keyboard activation should enter the navigation, skipping the adjacent logo.
-  if (open && event.detail === 0) browse.focus()
-}
-browse.onclick = () => showCategories(categories.hidden)
-function dismissMenus(e: Event) {
-  if (!(e.target instanceof Element)) return
-  if (!e.target.closest('.course-menu')) showCategories(false)
-  if (!e.target.closest('nav,.menu') || (e.type === 'click' && e.target.closest('a'))) showMenu(false)
-}
-document.addEventListener('click', dismissMenus)
-document.addEventListener('focusin', dismissMenus)
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return
-  if (!categories.hidden) {
-    showCategories(false)
-    browse.focus()
-  } else if (links.classList.contains('open')) {
-    showMenu(false)
-    menu.focus()
-  }
-})
-matchMedia('(max-width: 1030px)').addEventListener('change', () => showMenu(false))
-
-const theme = pick('#theme')
-function applyTheme(dark: boolean) {
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  theme.setAttribute('aria-pressed', String(dark))
-  theme.title = dark ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'
-  pick<HTMLMetaElement>('meta[name=theme-color]').content = dark ? '#10182b' : '#ffffff'
-}
-applyTheme(document.documentElement.dataset.theme === 'dark')
-theme.onclick = () => {
-  applyTheme(document.documentElement.dataset.theme !== 'dark')
-  try {
-    localStorage.setItem('p10-public-theme', document.documentElement.dataset.theme!)
-  } catch {
-    // Switching also works when the browser disallows persistent storage.
-  }
-}
-
 const normalize = (s: string) =>
   s
     .normalize('NFKC')
@@ -93,14 +41,12 @@ const normalize = (s: string) =>
     .replace(/[آأإ]/g, 'ا')
     .replace(/[^\p{L}\p{N}]+/gu, '')
 const search = pick<HTMLInputElement>('#search')
-const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-group]'))
-const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-category]'))
 const counts = new Intl.NumberFormat('fa-IR')
 let group = ''
 function render() {
   const keyword = normalize(search.value)
   let shown = 0
-  for (const card of cards) {
+  for (const card of document.querySelectorAll<HTMLElement>('#courses [data-category]')) {
     const { category, terms } = card.dataset
     const text = normalize([card.querySelector('h3')!.textContent, category, terms].join(' '))
     card.hidden = Boolean(group && category !== group) || !text.includes(keyword)
@@ -108,21 +54,24 @@ function render() {
   }
   pick('.empty').hidden = shown !== 0
   pick('#hits').textContent = counts.format(shown) + ' دوره'
-  for (const item of options) item.setAttribute('aria-pressed', String(item.dataset.group === group))
+  for (const item of document.querySelectorAll<HTMLButtonElement>('#courses [data-group]'))
+    item.setAttribute('aria-pressed', String(item.dataset.group === group))
 }
-options.forEach((item) => {
-  item.onclick = () => {
-    group = item.dataset.group!
+pick('#courses .filters').onclick = (e) => {
+  const button = (e.target as Element).closest<HTMLButtonElement>('[data-group]')
+  if (button) {
+    group = button.dataset.group!
     render()
   }
-})
-for (const link of categories.querySelectorAll<HTMLAnchorElement>('[data-filter]')) {
-  link.onclick = () => {
+}
+categories.addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLElement>('[data-filter]')
+  if (link) {
     search.value = ''
     group = link.dataset.filter || ''
     render()
   }
-}
+})
 search.oninput = render
 pick('#reset').onclick = () => {
   group = ''
@@ -155,7 +104,6 @@ tabs.forEach((tab, index) => {
   }
 })
 
-const login = pick<HTMLDialogElement>('#login')
 const signup = pick<HTMLDialogElement>('#signup')
 const form = pick<HTMLFormElement>('#signup form')
 const success = pick('#signup .success')
@@ -164,7 +112,7 @@ const alert = pick('#signup [role=alert]')
 const send = pick<HTMLButtonElement>('#signup button[type=submit]')
 let posting = false
 
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll<HTMLDialogElement>('#signup,#roadmap')) {
   const close = () => {
     if (!posting) dialog.close()
   }
@@ -179,15 +127,12 @@ for (const dialog of document.querySelectorAll('dialog')) {
       close()
   }
 }
-pick('[data-login]').onclick = (e) => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-  e.preventDefault()
-  login.showModal()
-}
 const privateClass = course.options[0]!.value
 const consultation = course.options[1]!.value
 const updateNotice = () => {
-  const request = course.value.startsWith(privateClass)
+  const request =
+    course.selectedIndex === 0 || !!course.selectedOptions[0]?.hasAttribute('data-path-option')
+  const active = !!course.selectedOptions[0]?.hasAttribute('data-open')
   const consult = course.value === consultation
   pick('#signup-title').textContent = request
     ? 'درخواست کلاس خصوصی'
@@ -199,7 +144,12 @@ const updateNotice = () => {
     : consult
       ? 'شماره‌ات رو بگذار تا مدرس برای انتخاب مسیر و هماهنگی کلاس باهات تماس بگیره.'
       : 'برای پیگیری خبر انتشار، نام و شمارهٔ تماس رو وارد کن.'
-  pick('#signup .notice').hidden = request || consult
+  if (active) {
+    pick('#signup-title').textContent = 'درخواست ثبت‌نام دوره'
+    pick('#signup .explain').textContent =
+      'مدرس برای هماهنگی ثبت‌نام و دسترسی به دوره باهات تماس می‌گیره.'
+  }
+  pick('#signup .notice').hidden = request || consult || active
 }
 course.onchange = updateNotice
 success.querySelector('button')!.onclick = () => signup.close()
@@ -218,9 +168,9 @@ function openRequest(topic = privateClass, path?: string) {
   signup.showModal()
   signup.scrollTop = 0
 }
-document.querySelectorAll<HTMLButtonElement>('[data-signup]').forEach((button) => {
-  button.onclick = () =>
-    openRequest(button.hasAttribute('data-consult') ? consultation : button.dataset.course)
+document.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-signup]')
+  if (button) openRequest(button.hasAttribute('data-consult') ? consultation : button.dataset.course)
 })
 function warn(message: string) {
   alert.textContent = message
@@ -266,9 +216,18 @@ form.onsubmit = async (e) => {
     if (res.status === 400) return warn('نام و شمارهٔ همراه را بررسی کن و دوباره بفرست.')
     if (!res.ok || (await res.json()).ok !== true) throw new Error('registration')
     pick('#signup .success p').textContent =
-      course.value === consultation || course.value.startsWith(privateClass)
+      course.value === consultation ||
+      course.value.startsWith(privateClass) ||
+      course.selectedOptions[0]?.hasAttribute('data-open')
         ? 'مدرس از طریق شماره‌ای که دادی باهات هماهنگ می‌کنه. هنوز کلاسی رزرو نشده.'
         : 'علاقه‌ات به این دوره ثبت شد. پرداخت یا رزروی انجام نشده.'
+    const detail =
+      course.value === consultation
+        ? 'consult'
+        : course.value.startsWith(privateClass)
+          ? 'class'
+          : 'course'
+    window.dispatchEvent(new CustomEvent('p10-request', { detail }))
     form.reset()
     form.hidden = true
     success.hidden = false
@@ -283,5 +242,89 @@ form.onsubmit = async (e) => {
     controls.forEach((c) => (c.disabled = false))
   }
 }
-bindRoadmap((path) => openRequest(privateClass, path))
+let published: Site | undefined
+bindRoadmap(
+  (path) => openRequest(privateClass, path),
+  () => published?.paths,
+)
+async function loadWebsite() {
+  try {
+    if (navigator.onLine) {
+      const reply = await fetch('/api/site?home=1', {
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8500),
+      })
+      if (reply.ok) {
+        const { site, revision } = await reply.json()
+        if (revision !== 'new') {
+          published = site
+          populateHome(site)
+          if (!site.categories.includes(group)) group = ''
+          render()
+        }
+      }
+    }
+  } catch {
+    // The built-in catalog also works with a slow or unavailable network.
+  }
+  if (query.has('category')) {
+    const category = query.get('category')!
+    if (
+      Array.from(document.querySelectorAll<HTMLElement>('[data-group]')).some(
+        (x) => x.dataset.group === category,
+      )
+    ) {
+      group = category
+      render()
+    }
+  }
+  if (document.querySelector('dialog[open]')) return
+  if (query.has('guide') && !pick('#paths').hidden) pick('#guide').click()
+  const key = query.get('apply')
+  if (!key) return
+  if (key === 'consult') return openRequest(consultation)
+  const [kind, slug] = key.split(':')
+  if (kind === 'course') {
+    const card = Array.from(document.querySelectorAll<HTMLElement>('[data-category]')).find(
+      (el) => el.dataset.code === slug,
+    )
+    const title = card?.querySelector<HTMLElement>('[data-course]')?.dataset.course
+    if (title) return openRequest(title)
+  }
+  if (kind === 'path') {
+    const button = Array.from(document.querySelectorAll<HTMLElement>('[data-track]')).find(
+      (el) => el.dataset.code === slug,
+    )
+    if (button) return openRequest(privateClass, button.textContent!.trim())
+  }
+}
+void loadWebsite()
 bindPlayground()
+
+const toggleLab = pick<HTMLButtonElement>('#open-lab')
+const lab = pick('#advanced-lab')
+const status = pick('#lab-status')
+const initialLabel = toggleLab.textContent
+let mounted = false
+toggleLab.onclick = async () => {
+  if (!mounted) {
+    toggleLab.disabled = true
+    status.textContent = 'در حال بارگذاری محیط تمرین…'
+    try {
+      const { mountLab } = await import('./lab/main')
+      await mountLab(lab)
+      mounted = true
+      status.textContent = ''
+    } catch {
+      status.textContent = 'محیط تمرین باز نشد. اتصال اینترنت رو بررسی کن و دوباره تلاش کن.'
+      return
+    } finally {
+      toggleLab.disabled = false
+    }
+  }
+  lab.hidden = !lab.hidden
+  toggleLab.setAttribute('aria-expanded', String(!lab.hidden))
+  toggleLab.textContent = lab.hidden ? initialLabel : 'بستن محیط تمرین'
+  if (!lab.hidden) toggleLab.scrollIntoView({ block: 'start' })
+}

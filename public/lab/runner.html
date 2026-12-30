@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zbSL6P5pLDdGCoD2yXfJnLz/kIEMk64HTh8+WGjB3tc=' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>پیش‌نمایش تمرین</title>
+<style>body{font:16px/1.7 Tahoma,sans-serif;overflow-wrap:anywhere;margin:16px;color:#10203d}</style>
+<body>
+<script>
+// One opaque-origin frame and one disposable worker per execution.
+// No user script runs in a window. Only rebuild inert, allowlisted HTML.
+const tags = new Set('article section div span header footer main nav aside h1 h2 h3 h4 h5 h6 p b i strong em s u small blockquote pre code br hr ul ol li button time table thead tbody tr th td mark sub sup label'.split(' '))
+function paint(source, styles) {
+  const template = document.createElement('template')
+  template.innerHTML = source
+  let budget = 1500
+  function copy(parent, nodes, depth) {
+    if (depth > 32) return
+    for (const node of nodes) {
+      if (--budget < 0) break
+      if (node.nodeType === 3) parent.append(node.data)
+      if (!tags.has(node.localName)) continue
+      const el = document.createElement(node.localName)
+      for (const key of ['class','id','style','lang','dir']) {
+        if (node.hasAttribute(key)) el.setAttribute(key,node.getAttribute(key))
+      }
+      parent.append(el)
+      copy(el,node.childNodes,depth+1)
+    }
+  }
+  const style = document.createElement('style')
+  style.textContent = styles
+  document.head.append(style)
+  copy(document.body,template.content.childNodes,0)
+}
+function init(event) {
+  if (parent === window || event.source !== parent || event.origin !== new URL(location.href).origin) return
+  const port = event.ports[0]
+  if (!port) return
+  removeEventListener('message',init)
+  const {workerSource, payload} = event.data
+  const url = URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}))
+  const worker = new Worker(url)
+  const done = (result) => {
+    worker.terminate()
+    URL.revokeObjectURL(url)
+    port.postMessage(result)
+    port.close()
+  }
+  worker.onerror = () => done({error:'اجرای برنامه متوقف شد. کد را بررسی کن.'})
+  worker.onmessage = ({data}) => {
+    if (data?.ready === true) return port.postMessage({ready:true})
+    const trim = value => typeof value === 'string' ? value.slice(0,12000) : ''
+    const html = trim(data?.html)
+    if (payload.mode === 'web') paint(html, payload.styles)
+    done({output:trim(data?.output),error:trim(data?.error),html})
+  }
+  worker.postMessage(payload)
+}
+addEventListener('message',init)
+</script>
+</body>
+</html>
