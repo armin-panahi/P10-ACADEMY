@@ -20,6 +20,9 @@ const publicFiles = [
   'favicon.ico',
   'classroom.webp',
   'mascot.webp',
+  'buddy.webp',
+  'paths.webp',
+  'appearance.js',
   'courses.webp',
 ]
 

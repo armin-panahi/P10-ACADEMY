@@ -1343,6 +1343,90 @@ test(
 )
 
 test(
+  'public theme, mobile navigation, lesson preview and consultation work across screen sizes',
+  { timeout: 60000 },
+  async (t) => {
+    const { p, base, browser } = await preview(t, '4333')
+    const visitor = await browser.newContext({ colorScheme: 'light', reducedMotion: 'reduce' })
+    visitor.setDefaultTimeout(12000)
+    const page = await visitor.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(base + '/')
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: width === 320 ? 640 : 844 })
+      await verifyLayout(page)
+    }
+
+    const theme = page.locator('#theme')
+    for (const mode of ['dark', 'light']) {
+      await theme.click()
+      await page.reload()
+      assert.equal(await page.locator('html').getAttribute('data-theme'), mode)
+      assert.equal(await theme.getAttribute('aria-pressed'), String(mode === 'dark'))
+    }
+
+    const menu = page.locator('.menu')
+    const browse = page.locator('#browse')
+    await menu.press('Enter')
+    assert.ok(await browse.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Tab')
+    assert.ok(await page.locator('nav a[href="#paths"]').evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Escape')
+    assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+    await menu.click()
+    await browse.click()
+    await page.keyboard.press('Escape')
+    assert.equal(await browse.getAttribute('aria-expanded'), 'false')
+    assert.equal(await menu.getAttribute('aria-expanded'), 'true')
+    await browse.click()
+    await page.locator('[data-filter="پایتون"]').click()
+    await page.waitForURL(base + '/#courses')
+    assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+    const catalog = page.locator('#courses')
+    const cards = catalog.locator('article:visible')
+    assert.deepEqual(await cards.evaluateAll((els) => els.map((el) => el.dataset.category)), ['پایتون'])
+    await click(catalog, 'همهٔ دوره‌ها')
+    assert.equal(await cards.count(), 6)
+
+    const form = page.locator('#signup')
+    const subject = form.locator('[name=course]')
+    await page.locator('.hero [data-private]').click()
+    assert.equal(await subject.inputValue(), 'کلاس خصوصی برنامه‌نویسی')
+    await page.keyboard.press('Escape')
+    await form.waitFor({ state: 'hidden' })
+
+    const lessons = page.locator('#private')
+    const previews = new Set()
+    for (const name of ['تکلیف', 'پیشرفت', 'جلسه']) {
+      const tab = lessons.getByRole('tab', { name, exact: true })
+      await tab.click()
+      assert.equal(await tab.getAttribute('aria-selected'), 'true')
+      previews.add(await lessons.getByRole('tabpanel').innerText())
+      await verifyLayout(page)
+    }
+    assert.equal(previews.size, 3)
+
+    await lessons.locator('[data-consult]').click()
+    const consultation = 'مشاورهٔ کلاس خصوصی'
+    assert.equal(await subject.inputValue(), consultation)
+    const name = 'نمونه مشاوره'
+    await form.locator('[name=name]').fill(name)
+    await form.locator('[name=phone]').fill('۰۹۱۲۰۰۰۰۰۰۲')
+    await form.locator('button[type=submit]').click()
+    await form.locator('.success').waitFor()
+    await click(p, 'تنظیمات')
+    await click(p, 'درخواست‌های عضویت')
+    const row = p.locator('.enrollment-requests').getByRole('article').filter({ hasText: name })
+    await row.getByText(consultation, { exact: true }).waitFor()
+    assert.equal(await row.getByRole('link').getAttribute('href'), 'tel:09120000002')
+    assert.deepEqual(errors, [])
+    await visitor.close()
+  },
+)
+
+test(
   'public catalog filters and sends a course request only the teacher can review and remove',
   { timeout: 60000 },
   async (t) => {
@@ -1369,7 +1453,7 @@ test(
     const cards = page.locator('#courses article:visible')
     const count = await cards.count()
     assert.ok(count >= 6)
-    await click(page, 'فرانت‌اند')
+    await click(page.locator('#courses'), 'فرانت‌اند')
     await page.locator('article[data-category="پایتون"]').waitFor({ state: 'hidden' })
     assert.deepEqual(
       await cards.evaluateAll((items) => [...new Set(items.map((item) => item.dataset.category))]),
@@ -1522,6 +1606,97 @@ test(
       assert.deepEqual(probes.splice(0).sort(), [main, backup].sort())
       await verifyLayout(page)
     }
+    await visitor.close()
+  },
+)
+
+test(
+  'anonymous learners explore six paths, get a local recommendation and run bounded practice commands',
+  { timeout: 60000 },
+  async (t) => {
+    const { browser, base } = await preview(t, '4334')
+    const visitor = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    })
+    visitor.setDefaultTimeout(12000)
+    const page = await visitor.newPage()
+    const errors = []
+    const requests = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    visitor.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/requests') requests.push(request.method())
+    })
+    await page.goto(base + '/')
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await visitor.setOffline(true)
+    await page.reload()
+    assert.equal(await page.evaluate(() => navigator.onLine), false)
+    const tracks = page.locator('[data-track]')
+    assert.equal(await tracks.count(), 6)
+    const roadmap = page.locator('#roadmap')
+    const result = roadmap.locator('#result')
+    for (const track of await tracks.all()) {
+      const title = await track.innerText()
+      await track.click()
+      await result.waitFor()
+      assert.equal(await result.locator('#result-title').innerText(), title)
+      assert.equal(await result.locator('li').count(), 4)
+      await verifyLayout(page)
+      await roadmap.locator('.close').click()
+      await roadmap.waitFor({ state: 'hidden' })
+    }
+
+    await page.locator('#guide').click()
+    const quiz = roadmap.locator('#choices')
+    await quiz.locator('input').nth(3).check()
+    await quiz.locator('button[type=submit]').click()
+    await quiz.locator('.back').click()
+    assert.ok(await quiz.locator('input').nth(3).isChecked())
+    for (const choice of [3, 1, 0, 0]) {
+      await quiz.locator('input').nth(choice).check()
+      await quiz.locator('button[type=submit]').click()
+    }
+    await result.waitFor()
+    assert.equal(await result.locator('#result-title').innerText(), 'طراحی سایت')
+    await result.locator('#apply-path').click()
+    const signup = page.locator('#signup')
+    await signup.waitFor()
+    assert.equal(await signup.locator('[name=course]').inputValue(), 'کلاس خصوصی برنامه‌نویسی · طراحی سایت')
+    await signup.locator('.close').click()
+    await signup.waitFor({ state: 'hidden' })
+
+    const lab = page.locator('#playground')
+    const code = lab.locator('#code')
+    const original = await code.inputValue()
+    const run = lab.locator('#run')
+    const speech = lab.locator('#speech')
+    await code.fill('say("پیشرفت")\nmove(-30)\ncolor("red")\njump()')
+    await run.click()
+    await speech.filter({ hasText: /^پیشرفت$/ }).waitFor()
+    await lab.locator('#feedback').filter({ hasText: 'قرمز' }).waitFor()
+    assert.match(await lab.locator('#feedback').innerText(), /۳۰ پیکسل به چپ، ۱ پرش/)
+    assert.equal(await lab.locator('#problem').isVisible(), false)
+    await code.fill('say("پیام جدید")\nmove(90)')
+    await run.click()
+    await lab.locator('#problem').waitFor()
+    assert.match(await lab.locator('#problem').innerText(), /خط ۲/)
+    assert.equal(await speech.innerText(), 'پیشرفت')
+    await lab.locator('#restore').click()
+    assert.equal(await code.inputValue(), original)
+    await lab.locator('.commands summary').click()
+    await lab.locator('.commands button').last().click()
+    assert.equal(await code.inputValue(), original + '\njump()')
+    await code.press('Control+Enter')
+    await lab.locator('#feedback').filter({ hasText: 'آبی' }).waitFor()
+    assert.ok(await page.locator('.sprite img').evaluate((img) => img.naturalWidth > 0))
+    assert.equal(await lab.locator('#problem').isVisible(), false)
+    await verifyLayout(page)
+    assert.deepEqual(requests, [])
+    assert.deepEqual(errors, [])
     await visitor.close()
   },
 )

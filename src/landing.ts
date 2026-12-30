@@ -1,3 +1,6 @@
+import { bindPlayground } from './playground'
+import { bindRoadmap } from './roadmap'
+
 // An installed copy from before the public site launched may still start at /.
 const query = new URLSearchParams(location.search)
 if (query.has('view')) {
@@ -27,23 +30,59 @@ const pick = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const menu = pick<HTMLButtonElement>('.menu')
 const links = pick('nav')
+const browse = pick<HTMLButtonElement>('#browse')
+const categories = pick('#categories')
+function showCategories(open: boolean) {
+  categories.hidden = !open
+  browse.setAttribute('aria-expanded', String(open))
+}
 function showMenu(open: boolean) {
   links.classList.toggle('open', open)
   menu.setAttribute('aria-expanded', String(open))
+  if (!open) showCategories(false)
 }
-menu.onclick = () => showMenu(!links.classList.contains('open'))
-document.addEventListener('click', (e) => {
-  if (!menu.contains(e.target as Node)) showMenu(false)
-})
+menu.onclick = (event) => {
+  const open = !links.classList.contains('open')
+  showMenu(open)
+  // Keyboard activation should enter the navigation, skipping the adjacent logo.
+  if (open && event.detail === 0) browse.focus()
+}
+browse.onclick = () => showCategories(categories.hidden)
+function dismissMenus(e: Event) {
+  if (!(e.target instanceof Element)) return
+  if (!e.target.closest('.course-menu')) showCategories(false)
+  if (!e.target.closest('nav,.menu') || (e.type === 'click' && e.target.closest('a'))) showMenu(false)
+}
+document.addEventListener('click', dismissMenus)
+document.addEventListener('focusin', dismissMenus)
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && links.classList.contains('open')) {
+  if (e.key !== 'Escape') return
+  if (!categories.hidden) {
+    showCategories(false)
+    browse.focus()
+  } else if (links.classList.contains('open')) {
     showMenu(false)
     menu.focus()
   }
 })
-document.addEventListener('focusin', (e) => {
-  if (!(e.target as HTMLElement).closest('.bar')) showMenu(false)
-})
+matchMedia('(max-width: 1030px)').addEventListener('change', () => showMenu(false))
+
+const theme = pick('#theme')
+function applyTheme(dark: boolean) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  theme.setAttribute('aria-pressed', String(dark))
+  theme.title = dark ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'
+  pick<HTMLMetaElement>('meta[name=theme-color]').content = dark ? '#10182b' : '#ffffff'
+}
+applyTheme(document.documentElement.dataset.theme === 'dark')
+theme.onclick = () => {
+  applyTheme(document.documentElement.dataset.theme !== 'dark')
+  try {
+    localStorage.setItem('p10-public-theme', document.documentElement.dataset.theme!)
+  } catch {
+    // Switching also works when the browser disallows persistent storage.
+  }
+}
 
 const normalize = (s: string) =>
   s
@@ -77,6 +116,13 @@ options.forEach((item) => {
     render()
   }
 })
+for (const link of categories.querySelectorAll<HTMLAnchorElement>('[data-filter]')) {
+  link.onclick = () => {
+    search.value = ''
+    group = link.dataset.filter || ''
+    render()
+  }
+}
 search.oninput = render
 pick('#reset').onclick = () => {
   group = ''
@@ -86,16 +132,39 @@ pick('#reset').onclick = () => {
 }
 render()
 
+// The demo intentionally uses static examples and never opens a student session.
+const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('#private [role=tab]'))
+tabs.forEach((tab, index) => {
+  tab.onclick = () => {
+    for (const other of tabs) {
+      const active = tab === other
+      other.setAttribute('aria-selected', String(active))
+      other.tabIndex = active ? 0 : -1
+      document.getElementById(other.getAttribute('aria-controls')!)!.hidden = !active
+    }
+  }
+  tab.onkeydown = (event) => {
+    const next = { ArrowRight: index - 1, ArrowLeft: index + 1, Home: 0, End: tabs.length - 1 }[
+      event.key
+    ]
+    if (next === undefined) return
+    event.preventDefault()
+    const target = tabs[(next + tabs.length) % tabs.length]!
+    target.focus()
+    target.click()
+  }
+})
+
 const login = pick<HTMLDialogElement>('#login')
 const signup = pick<HTMLDialogElement>('#signup')
 const form = pick<HTMLFormElement>('#signup form')
-const success = pick('.success')
-const course = pick<HTMLSelectElement>('select[name=course]')
+const success = pick('#signup .success')
+const course = pick<HTMLSelectElement>('#signup select[name=course]')
 const alert = pick('#signup [role=alert]')
-const send = pick<HTMLButtonElement>('button[type=submit]')
+const send = pick<HTMLButtonElement>('#signup button[type=submit]')
 let posting = false
 
-for (const dialog of [login, signup]) {
+for (const dialog of document.querySelectorAll('dialog')) {
   const close = () => {
     if (!posting) dialog.close()
   }
@@ -115,20 +184,43 @@ pick('[data-login]').onclick = (e) => {
   e.preventDefault()
   login.showModal()
 }
+const privateClass = course.options[0]!.value
+const consultation = course.options[1]!.value
 const updateNotice = () => {
-  pick('.notice').hidden = course.selectedIndex === 0
+  const request = course.value.startsWith(privateClass)
+  const consult = course.value === consultation
+  pick('#signup-title').textContent = request
+    ? 'درخواست کلاس خصوصی'
+    : consult
+      ? 'درخواست مشاوره'
+      : 'اطلاع از انتشار دوره'
+  pick('#signup .explain').textContent = request
+    ? 'مدرس برای هماهنگی سطح، زمان و شهریه باهات تماس می‌گیره. ورود به پنل با کد اختصاصی مدرس انجام می‌شه.'
+    : consult
+      ? 'شماره‌ات رو بگذار تا مدرس برای انتخاب مسیر و هماهنگی کلاس باهات تماس بگیره.'
+      : 'برای پیگیری خبر انتشار، نام و شمارهٔ تماس رو وارد کن.'
+  pick('#signup .notice').hidden = request || consult
 }
 course.onchange = updateNotice
 success.querySelector('button')!.onclick = () => signup.close()
-document.querySelectorAll<HTMLButtonElement>('[data-signup]').forEach((button) => {
-  button.onclick = () => {
-    form.hidden = false
-    success.hidden = alert.hidden = true
-    if (button.dataset.course) course.value = button.dataset.course
-    else course.selectedIndex = 0
-    updateNotice()
-    signup.showModal()
+function openRequest(topic = privateClass, path?: string) {
+  form.hidden = false
+  success.hidden = alert.hidden = true
+  course.querySelector('[data-path-option]')?.remove()
+  if (path) {
+    topic = privateClass + ' · ' + path
+    const option = new Option(topic)
+    option.dataset.pathOption = ''
+    course.add(option, 2)
   }
+  course.value = topic
+  updateNotice()
+  signup.showModal()
+  signup.scrollTop = 0
+}
+document.querySelectorAll<HTMLButtonElement>('[data-signup]').forEach((button) => {
+  button.onclick = () =>
+    openRequest(button.hasAttribute('data-consult') ? consultation : button.dataset.course)
 })
 function warn(message: string) {
   alert.textContent = message
@@ -173,6 +265,10 @@ form.onsubmit = async (e) => {
     if (res.status === 429) return warn('درخواست‌های زیادی ثبت شده. چند دقیقهٔ دیگر دوباره امتحان کن.')
     if (res.status === 400) return warn('نام و شمارهٔ همراه را بررسی کن و دوباره بفرست.')
     if (!res.ok || (await res.json()).ok !== true) throw new Error('registration')
+    pick('#signup .success p').textContent =
+      course.value === consultation || course.value.startsWith(privateClass)
+        ? 'مدرس از طریق شماره‌ای که دادی باهات هماهنگ می‌کنه. هنوز کلاسی رزرو نشده.'
+        : 'علاقه‌ات به این دوره ثبت شد. پرداخت یا رزروی انجام نشده.'
     form.reset()
     form.hidden = true
     success.hidden = false
@@ -187,3 +283,5 @@ form.onsubmit = async (e) => {
     controls.forEach((c) => (c.disabled = false))
   }
 }
+bindRoadmap((path) => openRequest(privateClass, path))
+bindPlayground()
