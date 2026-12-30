@@ -6,6 +6,7 @@ import { join } from 'node:path'
 // user exports, source maps and build leftovers must never enter the shell.
 const publicFiles = [
   'index.html',
+  'connect.html',
   'panel.html',
   'manifest.webmanifest',
   'student.webmanifest',

@@ -251,6 +251,10 @@ test('public home and private shortcuts keep their own pages online and offline'
   await ctx.setOffline(true)
   await p.goto(base + '/')
   assert.equal(await p.locator('body#top').count(), 1)
+  await p.locator('a[href="/connect.html"]').click()
+  await p.locator('#main-result[data-state="failed"]').waitFor()
+  await p.locator('#backup-result[data-state="failed"]').waitFor()
+  assert.equal(await p.locator('#go').isVisible(), false)
   for (const view of ['teacher', 'student', 'calendar']) {
     await p.goto(base + '/?view=' + view)
     assert.equal(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,nofollow')
@@ -1424,6 +1428,100 @@ test(
       await page.locator('#courses').waitFor()
     }
     assert.deepEqual(errors, [])
+    await visitor.close()
+  },
+)
+
+test(
+  'connection checker tests only public homes and retries without sending credentials',
+  { timeout: 60000 },
+  async (t) => {
+    const { browser, base } = await preview(t, '4332')
+    const visitor = await browser.newContext({
+      viewport: { width: 320, height: 640 },
+      serviceWorkers: 'block',
+    })
+    visitor.setDefaultTimeout(10000)
+    const main = 'https://p10academy.ir/'
+    const backup = 'https://p10-academy.vercel.app/'
+    const home = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
+    const wrong =
+      '<html><link rel="canonical" href="https://p10academy.ir/"><body>Network login required</body></html>'
+    const replies = new Map()
+    const probes = []
+    const unexpected = []
+    await visitor.addCookies(
+      [main, backup].map((url) => ({
+        url,
+        name: 'test',
+        value: 'unused',
+        sameSite: 'None',
+        secure: true,
+      })),
+    )
+    await visitor.route('**/*', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.origin === base && !url.pathname.startsWith('/api/')) return route.continue()
+      const target = url.origin + '/'
+      const headers = await request.allHeaders()
+      if (
+        !replies.has(target) ||
+        url.pathname !== '/' ||
+        !/^\?p10-check=\d+$/.test(url.search) ||
+        request.method() !== 'GET' ||
+        headers.cookie ||
+        headers.authorization ||
+        headers.referer
+      ) {
+        unexpected.push(request.url())
+        return route.abort()
+      }
+      probes.push(target)
+      const body = replies.get(target)
+      if (!body) return route.abort('connectionfailed')
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body,
+      })
+    })
+    const page = await visitor.newPage()
+    const unsafe = 'https://untrusted.invalid/'
+    const query = new URLSearchParams({ url: unsafe, target: unsafe, next: unsafe, view: 'teacher' })
+    const checker = base + '/connect.html?' + query
+    const go = page.locator('#go')
+    for (const [primary, alternate, destination] of [
+      [home, home, main],
+      [null, home, backup],
+      [wrong, null, null],
+      [home, wrong, main],
+    ]) {
+      replies.set(main, primary)
+      replies.set(backup, alternate)
+      if (page.url() === 'about:blank') await page.goto(checker)
+      else await page.locator('#retry').click()
+      for (const [id, body] of [
+        ['main', primary],
+        ['backup', alternate],
+      ]) {
+        const state = body === home ? 'ok' : 'failed'
+        await page.locator('#' + id + '-result[data-state=' + state + ']').waitFor()
+      }
+      if (destination) {
+        await go.waitFor()
+        assert.equal(await go.getAttribute('href'), destination)
+      } else {
+        await go.waitFor({ state: 'hidden' })
+        assert.equal(await go.getAttribute('href'), null)
+      }
+      assert.equal(page.url(), checker)
+      assert.equal(await page.locator('input, form, a[href*="untrusted.invalid"]').count(), 0)
+      assert.deepEqual(unexpected, [])
+      assert.deepEqual(probes.splice(0).sort(), [main, backup].sort())
+      await verifyLayout(page)
+    }
     await visitor.close()
   },
 )

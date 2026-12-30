@@ -4,18 +4,44 @@ const prefix = 'p10-academy-shell-'
 const cacheName = prefix + '__REVISION__'
 const files = __SHELL_FILES__
 
+async function installFile(cache, [path, integrity]) {
+  const request = new Request(new URL(path, self.location.origin), {
+    cache: 'reload',
+    credentials: 'omit',
+    redirect: 'error',
+    integrity,
+  })
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await cache.add(request)
+    } catch (error) {
+      // Cache.add reports fetch failures as TypeError. Never retry quota or storage errors.
+      if (error.name !== 'TypeError' || attempt >= 2) throw error
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 500 : 1500))
+    }
+  }
+}
+
+async function installShell() {
+  // Each revision has a separate cache. Only a fully installed worker can serve it.
+  const existing = await caches.has(cacheName)
+  const cache = await caches.open(cacheName)
+  const entries = Object.entries(files)
+  for (let i = 0; i < entries.length; i += 4) {
+    // Bound concurrent downloads and wait for every write before cleaning up a failed install.
+    const results = await Promise.allSettled(
+      entries.slice(i, i + 4).map((file) => installFile(cache, file)),
+    )
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) {
+      if (!existing) await caches.delete(cacheName)
+      throw failed.reason
+    }
+  }
+}
+
 self.addEventListener('install', (event) => {
-  const requests = Object.entries(files).map(
-    ([path, integrity]) =>
-      new Request(new URL(path, self.location.origin), {
-        cache: 'reload',
-        credentials: 'omit',
-        redirect: 'error',
-        integrity,
-      }),
-  )
-  // addAll is atomic. An interrupted or mixed deployment leaves the old worker active.
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)))
+  event.waitUntil(installShell())
 })
 
 // Keep the current version until the user accepts an update or closes all windows.

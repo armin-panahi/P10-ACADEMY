@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f3f6fb" />
+    <title>بررسی اتصال | پی‌تن آکادمی</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 5vh 16px;
+        background: #f3f6fb;
+        color: #101f3d;
+        font:
+          16px/1.95 Tahoma,
+          Arial,
+          sans-serif;
+      }
+      main {
+        background: white;
+        border-radius: 22px;
+        border: 1px solid #dfe5ef;
+        max-width: 550px;
+        margin: auto;
+        padding: clamp(18px, 5vw, 36px);
+        box-shadow: 0 12px 48px #101f3d08;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 12px 0 0;
+      }
+      p {
+        margin: 5px 0 18px;
+        font-size: 15px;
+        color: #435571;
+      }
+      .row {
+        display: flex;
+        padding: 16px 0;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-top: 1px solid #e1e7f2;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .row a {
+        display: block;
+        font-size: 14px;
+        color: #385789;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      output {
+        font-size: 14px;
+        color: #455579;
+      }
+      [data-state='ok'] {
+        color: #006449;
+      }
+      [data-state='failed'] {
+        color: #9c3a14;
+      }
+      #go,
+      button {
+        text-align: center;
+        border: none;
+        font: inherit;
+        font-weight: bold;
+        cursor: pointer;
+        border-radius: 12px;
+        padding: 10px 18px;
+        width: 100%;
+        color: #101f3d;
+      }
+      #go:not([hidden]) {
+        display: block;
+        background: #ffb524;
+        margin: 10px 0;
+      }
+      button {
+        font-size: 15px;
+        background: #eff3f9;
+      }
+      button:disabled {
+        cursor: wait;
+        color: #536687;
+      }
+      :focus-visible {
+        outline: 3px solid #195ab0;
+        outline-offset: 3px;
+      }
+      small {
+        display: block;
+        margin-top: 18px;
+        color: #536582;
+        line-height: 1.95;
+      }
+      @media (max-width: 400px) {
+        body {
+          padding: 12px;
+        }
+        .row {
+          gap: 3px;
+        }
+        h1 {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg
+        width="105"
+        height="37"
+        role="img"
+        aria-label="پی‌تن آکادمی"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 289 100"
+        fill="#101F3D"
+      >
+        <title>P10 Academy</title>
+        <defs>
+          <linearGradient id="fold" x1="0" y1="0" x2="0.35" y2="1">
+            <stop stop-color="#FFC235" />
+            <stop offset="1" stop-color="#EF9410" />
+          </linearGradient>
+        </defs>
+        <path
+          fill="#101F3D"
+          d="M0 22.5 30 0H64C85 0 100 14.5 100 35.5S85 71 64 71H31V47H62C70.5 47 75 42.5 75 35.5S70.5 24 62 24H31V21L0 44Z"
+        />
+        <path fill="#FFB524" d="M0 43 32 19V71H61L40.5 100H11.5V51.375L0 60Z" />
+        <path fill="url(#fold)" d="M0 43 32 19V71L11.5 100V51.375L0 60Z" />
+        <g fill="#101F3D">
+          <g transform="translate(121 10)" fill-rule="evenodd">
+            <path
+              d="M0 62V0H39C52 0 61 8.6 61 21.5S52 43 39 43H19V62ZM19 16V27H35C39 27 41.5 25 41.5 21.5S39 16 35 16Z"
+            />
+            <path d="M65 13.5 93 -1V62H74.5V24L65 29Z" />
+            <path
+              d="M119 0H146C159.5 0 168 8.5 168 22V40C168 53.5 159.5 62 146 62H119C105.5 62 97 53.5 97 40V22C97 8.5 105.5 0 119 0ZM124 17C119.2 17 116 20.2 116 25V37C116 41.8 119.2 45 124 45H141C145.8 45 149 41.8 149 37V25C149 20.2 145.8 17 141 17Z"
+            />
+            <g transform="translate(0 69)">
+              <path d="M0 15 6.2 0H10.6L16.8 15H12.6L11.5 12.1H5.2L4.1 15ZM6.4 9H10.3L8.35 3.9Z" />
+              <path
+                transform="translate(25 0)"
+                d="M15.2 4.7 11.6 6.1C11 4.5 9.8 3.3 8 3.3A4 4 0 0 0 8 11.7C9.9 11.7 11.1 10.6 11.7 8.9L15.3 10.3C14.3 13.4 11.5 15.3 7.9 15.3A7.8 7.8 0 0 1 7.9 -.3C11.3 -.3 14.2 1.5 15.2 4.7Z"
+              />
+              <path
+                transform="translate(48.5 0)"
+                d="M0 15 6.2 0H10.6L16.8 15H12.6L11.5 12.1H5.2L4.1 15ZM6.4 9H10.3L8.35 3.9Z"
+              />
+              <path
+                transform="translate(74.6 0)"
+                d="M0 0H6.7C11.8 0 15.1 2.9 15.1 7.5S11.8 15 6.7 15H0ZM3.9 3.4V11.6H6.5C9.5 11.6 11.1 10.1 11.1 7.5S9.5 3.4 6.5 3.4Z"
+              />
+              <path transform="translate(99.7 0)" d="M0 0H11.9V3.3H3.9V5.9H11.2V9H3.9V11.7H12V15H0Z" />
+              <path
+                transform="translate(122.3 0)"
+                d="M0 15V0H5L9 9.3 13 0H18V15H14.3V5.9L10.4 15H7.6L3.7 5.9V15Z"
+              />
+              <path
+                transform="translate(149.8 0)"
+                d="M0 0H4.6L8.8 6.5 13 0H17.5L10.7 10.1V15H6.8V10.1Z"
+              />
+            </g>
+          </g>
+        </g>
+      </svg>
+      <h1>بررسی اتصال به آکادمی</h1>
+      <p id="message" role="status">داریم صفحهٔ اصلی را از دو نشانی باز می‌کنیم…</p>
+      <div class="row">
+        <div>
+          <strong>دامنهٔ اصلی</strong
+          ><a dir="ltr" id="main" href="https://p10academy.ir/">p10academy.ir</a>
+        </div>
+        <output id="main-result">در حال بررسی…</output>
+      </div>
+      <div class="row">
+        <div>
+          <strong>نشانی جایگزین</strong
+          ><a dir="ltr" id="backup" href="https://p10-academy.vercel.app/">p10-academy.vercel.app</a>
+        </div>
+        <output id="backup-result">در حال بررسی…</output>
+      </div>
+      <a hidden id="go">ورود به آکادمی</a>
+      <button id="retry" type="button" disabled>بررسی دوباره</button>
+      <noscript>برای آزمایش خودکار جاوااسکریپت را فعال کن یا یکی از نشانی‌های بالا را باز کن.</noscript>
+      <small
+        >برای مقایسه، بعد از تغییر اینترنت «بررسی دوباره» را بزن. فقط صفحهٔ عمومی را از دو نشانی آکادمی
+        می‌گیریم. نتیجه روی همین دستگاه می‌ماند.</small
+      >
+    </main>
+    <script>
+      // The checker also works when saved and opened as a local file.
+      const element = (id) => document.getElementById(id)
+      const go = element('go')
+      const retry = element('retry')
+      const message = element('message')
+      const fmt = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 })
+
+      async function check(id) {
+        const result = element(id + '-result')
+        const url = new URL(element(id).href)
+        url.searchParams.set('p10-check', String(Date.now()))
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 9500)
+        const start = performance.now()
+        try {
+          const response = await fetch(url, {
+            credentials: 'omit',
+            cache: 'no-store',
+            redirect: 'error',
+            referrerPolicy: 'no-referrer',
+            signal: controller.signal,
+          })
+          if (response.status !== 200 || !response.headers.get('content-type')?.includes('text/html'))
+            throw new Error('unavailable')
+          const html = await response.text()
+          if (
+            !html.includes('rel="canonical" href="https://p10academy.ir/"') ||
+            !html.includes('id="courses"') ||
+            !html.includes('id="signup"')
+          )
+            throw new Error('wrong page')
+          result.dataset.state = 'ok'
+          result.textContent = 'باز شد · ' + fmt.format((performance.now() - start) / 1000) + ' ثانیه'
+        } catch {
+          result.dataset.state = 'failed'
+          result.textContent = controller.signal.aborted ? 'پاسخ دیر رسید' : 'صفحه دریافت نشد'
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      function update() {
+        const main = element('main-result').dataset.state
+        const backup = element('backup-result').dataset.state
+        const finished = main !== 'pending' && backup !== 'pending'
+        retry.disabled = !finished
+        const path = main === 'ok' ? 'main' : backup === 'ok' ? 'backup' : null
+        if (path) {
+          go.href = element(path).href
+          go.hidden = false
+          go.textContent = path === 'main' ? 'ورود از دامنهٔ اصلی' : 'ورود از نشانی جایگزین'
+          message.textContent =
+            path === 'main'
+              ? 'صفحهٔ اصلی روی این اینترنت باز می‌شود.'
+              : 'نشانی جایگزین در دسترس است. شاید لازم باشد دوباره وارد شوی. تغییرات آفلاین فقط از نشانی قبلی همگام می‌شوند.'
+        } else if (finished) {
+          message.textContent =
+            'هیچ‌کدام از دو نشانی پاسخ معتبر نداد. اینترنت را بررسی کن و دوباره امتحان کن.'
+        }
+      }
+
+      function run() {
+        retry.disabled = true
+        go.hidden = true
+        go.removeAttribute('href')
+        message.textContent = 'داریم صفحهٔ اصلی را از دو نشانی باز می‌کنیم…'
+        for (const id of ['main', 'backup']) {
+          const result = element(id + '-result')
+          result.dataset.state = 'pending'
+          result.textContent = 'در حال بررسی…'
+          check(id).then(update)
+        }
+      }
+      retry.onclick = run
+      run()
+    </script>
+  </body>
+</html>

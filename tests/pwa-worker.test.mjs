@@ -24,16 +24,21 @@ function fixture(t) {
   }
 }
 
-function run(source) {
+function run(source, { existing = false, add = async () => {} } = {}) {
   const events = {}
   const calls = []
+  const delays = []
   const tabs = []
   const entries = new Map()
   const caches = {
+    async has() {
+      return existing
+    },
     async open(name) {
       return {
-        async addAll(requests) {
-          for (const req of requests) entries.set(new URL(req.url).pathname, { req, name })
+        async add(req) {
+          await add(req)
+          entries.set(new URL(req.url).pathname, { req, name })
         },
       }
     },
@@ -46,6 +51,7 @@ function run(source) {
     },
     async delete(name) {
       calls.push('delete ' + name)
+      for (const [path, entry] of entries) if (entry.name === name) entries.delete(path)
     },
   }
   const self = {
@@ -58,14 +64,18 @@ function run(source) {
       openWindow: async (url) => calls.push('open ' + url),
     },
   }
-  runInNewContext(source, { self, Request, URL, caches, fetch: async () => 'network' })
+  const setTimeout = (resolve, ms) => {
+    delays.push(ms)
+    queueMicrotask(resolve)
+  }
+  runInNewContext(source, { self, Request, URL, caches, setTimeout, fetch: async () => 'network' })
   function fire(type, input = {}) {
     let response
     const record = (promise) => (response = promise)
     events[type]({ ...input, waitUntil: record, respondWith: record })
     return response
   }
-  return { entries, calls, tabs, fire }
+  return { entries, calls, delays, tabs, fire }
 }
 
 test('only revisioned static files are precached, including lazy chunks and fonts', async (t) => {
@@ -98,6 +108,71 @@ test('only revisioned static files are precached, including lazy chunks and font
   const newer = run(build('v2'))
   await newer.fire('install')
   assert.notEqual(newer.entries.get('/').name, entries.get('/').name)
+})
+
+test('install retries only the interrupted public file with unchanged integrity and bounded concurrency', async (t) => {
+  const attempts = []
+  let active = 0
+  let peak = 0
+  let failures = 2
+  const { fire, entries, delays, calls } = run(fixture(t)(), {
+    async add(req) {
+      attempts.push(req)
+      active++
+      peak = Math.max(peak, active)
+      await Promise.resolve()
+      active--
+      if (req.url === origin + '/mascot.webp' && failures-- > 0) {
+        throw new TypeError('interrupted')
+      }
+    },
+  })
+  await fire('install')
+  assert.equal(peak, 4)
+  assert.deepEqual(delays, [500, 1500])
+  assert.deepEqual(calls, [])
+  assert.equal(attempts.length, entries.size + 2)
+  const retried = attempts.filter((req) => req.url === origin + '/mascot.webp')
+  assert.equal(retried.length, 3)
+  for (const req of retried) {
+    assert.equal(req.method, 'GET')
+    assert.equal(req.credentials, 'omit')
+    assert.equal(req.redirect, 'error')
+    assert.match(req.integrity, /^sha256-/)
+    assert.equal(req.integrity, entries.get('/mascot.webp').req.integrity)
+  }
+  assert.ok(entries.has('/panel.html'))
+})
+
+test('a failed install drains its writes and removes only its own new revision', async (t) => {
+  const attempts = []
+  const { fire, entries, delays, calls } = run(fixture(t)(), {
+    async add(req) {
+      attempts.push(req.url)
+      if (req.url === attempts[0]) throw new TypeError('integrity check failed')
+      await new Promise((resolve) => setImmediate(resolve))
+    },
+  })
+  await assert.rejects(fire('install'), /integrity check failed/)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(attempts.filter((url) => url === attempts[0]).length, 3)
+  assert.equal(new Set(attempts).size, 4)
+  assert.deepEqual(delays, [500, 1500])
+  assert.equal(entries.size, 0)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0], /^delete p10-academy-shell-[a-f0-9]{24}$/)
+})
+
+test('quota errors are final and a pre-existing cache is never deleted on install failure', async (t) => {
+  const { fire, calls, delays } = run(fixture(t)(), {
+    existing: true,
+    async add() {
+      throw new DOMException('storage full', 'QuotaExceededError')
+    },
+  })
+  await assert.rejects(fire('install'), /storage full/)
+  assert.deepEqual(delays, [])
+  assert.deepEqual(calls, [])
 })
 
 test('offline shortcuts use the shell; API, writes and unknown URLs always bypass it', async (t) => {

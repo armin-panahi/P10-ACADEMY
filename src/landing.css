@@ -767,6 +767,10 @@ form [role='alert'] {
   .foot img {
     margin-inline: auto;
   }
+  .foot a:not(:first-child) {
+    flex-basis: 44%;
+    text-align: center;
+  }
   dialog {
     padding: 22px 18px;
   }

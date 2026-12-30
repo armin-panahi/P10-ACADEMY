@@ -35,6 +35,8 @@ const { default: video } = await import('../api/video.js')
 const { default: requests } = await import('../api/requests.js')
 const { routes } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
 const common = routes.find((rule) => rule.src === '/(.*)').headers
+const policies = routes.filter(({ headers }) => headers?.['Content-Security-Policy'])
+const probe = routes.find(({ headers }) => headers?.['Access-Control-Allow-Origin'])
 
 const server = await preview({
   mode: 'development',
@@ -50,6 +52,15 @@ const server = await preview({
     {
       name: 'p10-preview-api',
       configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const { pathname, searchParams } = new URL(req.url, 'http://localhost')
+          const rule = policies.find(({ src }) => new RegExp('^' + src + '$').test(pathname))
+          for (const [key, value] of Object.entries(rule.headers)) res.setHeader(key, value)
+          if (pathname === '/' && !searchParams.has('view') && /^\d+$/.test(searchParams.get('p10-check'))) {
+            for (const [key, value] of Object.entries(probe.headers)) res.setHeader(key, value)
+          }
+          next()
+        })
         server.middlewares.use(routePages)
         server.middlewares.use('/api/academy', api)
         server.middlewares.use('/api/video', video)
