@@ -40,17 +40,15 @@ export function populateHome(site: Site) {
     el.alt = brand.name
   })
   if (brand.name !== 'پی‌تن آکادمی') element('.hero-brand').textContent = brand.name
-  if (brand.heading !== 'برنامه‌نویسی رو با ساختن یاد بگیر') {
+  if (brand.heading !== 'برنامه‌نویسی یاد بگیر، آینده‌تو بساز') {
     const heading = element('#heading')
     heading.classList.add('edited')
     heading.textContent = brand.heading
   }
   element('.hero p').textContent = brand.description
   if (brand.hero) {
-    const hero = element<HTMLImageElement>('.mascot')
+    const hero = element<HTMLImageElement>('.learn-illustration')
     hero.src = brand.hero
-    element<HTMLButtonElement>('.buddy').disabled = true
-    element('.buddy').removeAttribute('aria-label')
     hero.alt = brand.name
     hero.classList.add('custom-hero')
   }
@@ -142,7 +140,7 @@ export function populateHome(site: Site) {
     ...articles
       .slice()
       .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 3)
+      .slice(0, 4)
       .map((post) => {
         const a = link('/magazine/' + post.slug, '')
         if (post.image) a.append(image(post.image))

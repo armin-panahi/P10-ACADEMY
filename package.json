@@ -27,6 +27,7 @@
     "highlight.js": "11.13.0",
     "jalaali-js": "^1.2.8",
     "linkedom": "0.18.15",
+    "lucide": "^1.98.0",
     "lucide-react": "^1.96.0",
     "otpauth": "^9.6.0",
     "pyodide": "0.29.4",

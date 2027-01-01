@@ -19,6 +19,8 @@ const publicFiles = [
   'p10-logo-reverse.svg',
   'favicon.ico',
   'classroom.webp',
+  'learn-hero.webp',
+  'learn-covers.webp',
   'mascot.webp',
   'buddy.webp',
   'paths.webp',

@@ -67,6 +67,8 @@ function notice(message) {
   noticeTimer = setTimeout(() => (toast.hidden = true), 4500)
 }
 function updateLabels() {
+  const join = document.querySelector('[data-login] .join-label')
+  if (join) join.hidden = !!member
   for (const label of document.querySelectorAll('[data-member-label]')) {
     if (!labels.has(label)) labels.set(label, label.textContent)
     const value = member ? 'حساب من' : labels.get(label)

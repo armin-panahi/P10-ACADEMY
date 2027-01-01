@@ -37,14 +37,32 @@ document.addEventListener('keydown', (e) => {
     menu.focus()
   }
 })
-matchMedia('(max-width: 1030px)').addEventListener('change', () => showMenu(false))
+const mobile = matchMedia('(max-width: 1030px)')
+function arrangeNavigation() {
+  showMenu(false)
+  const dock = pick('.dock')
+  if (!dock) return
+  const findButton = pick('#find')
+  const entry = pick('[data-login]')
+  if (mobile.matches) {
+    dock.prepend(menu, findButton)
+    dock.append(entry)
+  } else {
+    pick('.bar').prepend(menu)
+    const actions = pick('.bar .actions')
+    actions.prepend(entry)
+    actions.append(findButton)
+  }
+}
+mobile.addEventListener('change', arrangeNavigation)
+arrangeNavigation()
 
 const theme = pick('#theme')
 function applyTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   theme.setAttribute('aria-pressed', String(dark))
   theme.title = dark ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'
-  pick('meta[name=theme-color]').content = dark ? '#10182b' : '#ffffff'
+  pick('meta[name=theme-color]').content = dark ? '#192826' : '#ffffff'
 }
 applyTheme(document.documentElement.dataset.theme === 'dark')
 theme.onclick = () => {
@@ -125,15 +143,25 @@ function list() {
     }),
   )
 }
-function find() {
+function find(query = '') {
   if (document.querySelector('dialog[open]')) return
   showMenu(false)
-  input.value = ''
+  input.value = query
   list()
   finder.showModal()
   input.focus()
 }
-pick('#find').onclick = find
+pick('#find').onclick = () => find()
+const learnSearch = pick('#learn-search')
+if (learnSearch) {
+  learnSearch.onsubmit = (e) => {
+    e.preventDefault()
+    find(learnSearch.querySelector('input').value.trim())
+  }
+  for (const button of document.querySelectorAll('[data-query]')) {
+    button.onclick = () => find(button.dataset.query)
+  }
+}
 input.oninput = list
 document.addEventListener('keydown', (e) => {
   if (
@@ -146,6 +174,12 @@ document.addEventListener('keydown', (e) => {
   }
 })
 finder.onkeydown = (e) => {
+  // A search field otherwise consumes the first Escape to erase the query.
+  if (e.key === 'Escape' && !e.isComposing) {
+    e.preventDefault()
+    finder.close()
+    return
+  }
   const results = Array.from(finder.querySelectorAll('.matches a'))
   const pos = results.indexOf(document.activeElement)
   if (e.key === 'Enter' && document.activeElement === input) results[0]?.click()

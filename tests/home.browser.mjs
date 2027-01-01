@@ -2,6 +2,64 @@ import assert from 'node:assert/strict'
 
 export function registerHome(test, preview) {
   test(
+    'academy homepage connects responsive navigation, discovery, projects, saving and consultation',
+    { timeout: 60000 },
+    async (t) => {
+      const { base, browser } = await preview(t, '4355')
+      const page = await browser.newPage({ reducedMotion: 'reduce' })
+      page.setDefaultTimeout(10000)
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.goto(base)
+      await page.locator('.learn-illustration').evaluate((img) => img.decode())
+      for (const [width, count] of [
+        [1440, 28],
+        [768, 16],
+        [393, 10],
+        [320, 10],
+        [1280, 28],
+        [390, 10],
+      ]) {
+        await page.setViewportSize({ width, height: 852 })
+        await page.locator(width > 1030 ? '.mast #find' : '.dock #find').waitFor()
+        assert.equal(await page.locator('#skills a:visible').count(), count)
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      }
+      await page.locator('#learn-search input').fill('پایتون')
+      await page.locator('#learn-search button').click()
+      await page.locator('#finder a[href="/courses/python"]').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('#tour-open').click()
+      const tour = page.locator('#learn-tour')
+      await tour.locator('[aria-label="بعدی"]').click()
+      await tour.locator('a[href="#playground"]').click()
+      await page.waitForURL(base + '/#playground')
+      await page.locator('.dock-home').click()
+      await page.locator('.spot-cards a').first().click()
+      await page.locator('#project-dialog .close').click()
+      await page.locator('.save-course').first().click()
+      await page.locator('dialog.public-member [name=phone]').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('.help-float').click()
+      await page.locator('#help-pop [data-consult]').click()
+      assert.equal(await page.locator('#signup [name=course]').inputValue(), 'مشاورهٔ کلاس خصوصی')
+      await page.keyboard.press('Escape')
+      await page.locator('#ways [data-private]').click()
+      assert.equal(await page.locator('#signup [name=course]').inputValue(), 'کلاس خصوصی برنامه‌نویسی')
+      await page.goto(base + '/courses/python')
+      await page.locator('.dock .menu').click()
+      await page.locator('#browse').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('.dock #find').click()
+      await page.locator('#finder input').fill('پایتون')
+      await page.keyboard.press('Escape')
+      await page.locator('.dock-home').click()
+      await page.waitForURL(base + '/')
+      assert.deepEqual(errors, [])
+    },
+  )
+
+  test(
     'public hero, comparison, placement, weekly estimates and progress on a phone',
     { timeout: 60000 },
     async (t) => {

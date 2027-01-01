@@ -61,19 +61,21 @@
     <header class="mast">
       <div class="wrap bar">
         <button class="menu" aria-label="فهرست" aria-expanded="false" aria-controls="links">
-          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M3 5h18M3 12h18M3 19h18" />
-          </svg>
+          <i data-symbol="grid"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect width="7" height="7" x="3" y="3" rx="1" />
+              <rect width="7" height="7" x="14" y="3" rx="1" />
+              <rect width="7" height="7" x="14" y="14" rx="1" />
+              <rect width="7" height="7" x="3" y="14" rx="1" /></svg></i
+          >دسته‌بندی
         </button>
         <a href="#top" class="brand"
-          ><img class="light-logo" src="/p10-logo.svg" alt="پی‌تن آکادمی" width="130" height="45" /><img
-            class="dark-logo"
-            src="/p10-logo-reverse.svg"
-            alt="پی‌تن آکادمی"
-            width="130"
-            height="45"
-        /></a>
+          ><img src="/p10-mark.svg" alt="" width="40" height="40" /><span
+            ><b class="hero-brand">پی‌تن آکادمی</b><small>آموزش برنامه‌نویسی</small></span
+          ></a
+        >
         <nav id="links" aria-label="بخش‌های آکادمی">
+          <a class="home-link" href="#top">خانه</a>
           <div class="course-menu">
             <button aria-controls="categories" aria-expanded="false" id="browse">
               دوره‌ها
@@ -95,16 +97,20 @@
         </nav>
         <div class="actions">
           <a href="/?view=student" data-login
-            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <circle cx="12" cy="7" r="4" />
-              <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></svg
-            >ورود</a
+            ><i data-symbol="login"
+              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m10 17 5-5-5-5" />
+                <path d="M15 12H3" />
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /></svg></i
+            ><span><span data-member-label>ورود</span><span class="join-label"> | عضویت</span></span></a
           >
-          <button class="btn navy" data-member>
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <circle cx="9" cy="7" r="4" />
-              <path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m1-12h6m-3 3V6" /></svg
-            ><span data-member-label>ثبت‌نام</span>
+          <button class="saved-quick" data-member="courses" aria-label="دوره‌های ذخیره‌شده">
+            <i data-symbol="heart"
+              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+                /></svg
+            ></i>
           </button>
           <button id="theme" aria-label="حالت تاریک" aria-pressed="false">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -120,6 +126,7 @@
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path d="M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2.25 5.75L22 22" />
             </svg>
+            <span>جست‌وجو</span>
           </button>
         </div>
       </div>
@@ -143,362 +150,92 @@
     <main id="content">
       <section class="wrap hero" aria-labelledby="heading">
         <div class="hero-copy">
-          <div class="hello-line">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16" />
-            </svg>
-            <span class="hero-brand">آکادمی برنامه‌نویسی پی‌تن</span><span id="welcome" hidden></span>
+          <span id="welcome" hidden></span>
+          <h1 id="heading">برنامه‌نویسی یاد بگیر، <span class="leaf">آینده‌تو</span> بساز</h1>
+          <p>
+            از اولین خط کد تا ساخت بازی و طراحی سایت کنارت هستیم. پروژه‌ها رو همین‌جا اجرا کن یا با مدرس
+            خصوصی تمرین کن.
+          </p>
+          <form id="learn-search" role="search">
+            <i data-symbol="search"></i>
+            <input
+              type="search"
+              aria-label="جست‌وجوی دوره، پروژه و مسیر یادگیری"
+              maxlength="90"
+              placeholder="چه چیزی می‌خوای یاد بگیری؟"
+              autocomplete="off"
+            />
+            <button type="submit" aria-haspopup="dialog">جست‌وجو</button>
+          </form>
+          <div class="hot-links">
+            <span><i data-symbol="flame"></i>پیشنهادها</span>
+            <button data-query="پایتون">پایتون</button><button data-query="وب">وب</button>
+            <button data-query="بازی">بازی</button><button data-signup data-private>کلاس خصوصی</button>
           </div>
-          <h1 id="heading">
-            برنامه‌نویسی رو<br />با
-            <span
-              >ساختن<svg aria-hidden="true" viewBox="0 0 220 44" preserveAspectRatio="none">
-                <path
-                  fill="var(--accent)"
-                  d="M3 15Q105 -3 217 9L206 16L220 21L212 25L216 35Q112 26 4 43L12 32L0 31L9 22Z"
-                /></svg
-            ></span>
-            یاد بگیر
-          </h1>
-          <p>مسیرت رو انتخاب کن، همین‌جا کد بنویس و با راهنمایی مدرس اولین بازی یا سایت خودت رو بساز.</p>
-          <div class="actions">
-            <a class="btn yellow" id="begin" href="#paths"
-              >شروع یادگیری
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M20 12H4m7-7-7 7 7 7" /></svg
-            ></a>
-            <button class="btn outline" data-signup data-private>
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path
-                  d="M3 3h18v13H11M6 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM1 21v-2a5 4 0 1 1 10 0v2M15 8h3m-5 3h5"
-                />
-              </svg>
-              درخواست کلاس خصوصی
+          <div class="start-line">
+            <a id="begin" href="#paths">شروع یادگیری<i data-symbol="arrow"></i></a>
+            <button id="tour-open" aria-haspopup="dialog">
+              <i data-symbol="play"></i><span>تماشای معرفی<small>پی‌تن آکادمی</small></span>
             </button>
           </div>
         </div>
-        <div class="character">
-          <button class="buddy" type="button" aria-label="به پی‌تن سلام کن">
-            <img
-              class="mascot"
-              src="/buddy.webp"
-              width="1180"
-              height="885"
-              alt=""
-              fetchpriority="high"
-            />
-            <span class="buddy-note" role="status"></span>
-          </button>
-        </div>
+        <img
+          class="learn-illustration"
+          width="596"
+          height="501"
+          src="/learn-hero.webp"
+          fetchpriority="high"
+          alt="دانش‌آموز در حال برنامه‌نویسی با لپ‌تاپ"
+        />
       </section>
       <section id="personal" class="wrap" aria-label="یادگیری من" hidden></section>
-      <section class="paths" id="paths" aria-labelledby="paths-title">
-        <div class="wrap">
-          <div class="path-head">
-            <h2 id="paths-title">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path
-                  d="M15 5l-6-3-7 3v16l7-3 6 3 7-3v-6 M5 13q1-4 5-2t6 1M22 5c0 2-3 5-3 5s-3-3-3-5a3 3 0 0 1 6 0ZM19 5h.01"
-                /></svg
-              >مسیرهای یادگیری
-            </h2>
-            <div class="path-actions">
-              <button class="btn" id="compare-paths" aria-haspopup="dialog">
-                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M3 7h18l-4-4m4 14H3l4 4" />
-                </svg>
-                مقایسهٔ مسیرها
-              </button>
-              <button class="btn" id="guide" aria-haspopup="dialog">
-                کدوم مسیر مناسب منه؟<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <path
-                    d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.3 7.7l-2.55 6.05L7.7 16.3l2.55-6.05zM12 12h.01"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="path-grid">
-            <button
-              data-track="0"
-              data-code="python"
-              aria-label="مسیر شروع برنامه‌نویسی"
-              aria-haspopup="dialog"
-            >
-              <span class="path-icon art-0" aria-hidden="true"></span>شروع برنامه‌نویسی
-            </button>
-            <button data-track="1" data-code="web" aria-label="مسیر طراحی سایت" aria-haspopup="dialog">
-              <span class="path-icon art-1" aria-hidden="true"></span>طراحی سایت
-            </button>
-            <button
-              data-track="2"
-              data-code="frontend"
-              aria-label="مسیر فرانت‌اند"
-              aria-haspopup="dialog"
-            >
-              <span class="path-icon art-2" aria-hidden="true"></span>فرانت‌اند
-            </button>
-            <button data-track="3" data-code="backend" aria-label="مسیر بک‌اند" aria-haspopup="dialog">
-              <span class="path-icon art-3" aria-hidden="true"></span>بک‌اند
-            </button>
-            <button data-track="4" data-code="ai" aria-label="مسیر هوش مصنوعی" aria-haspopup="dialog">
-              <span class="path-icon art-4" aria-hidden="true"></span>هوش مصنوعی
-            </button>
-            <button
-              data-track="5"
-              data-code="tools"
-              aria-label="مسیر ابزارهای توسعه"
-              aria-haspopup="dialog"
-            >
-              <span class="path-icon art-5" aria-hidden="true"></span>ابزارهای توسعه
-            </button>
-          </div>
-        </div>
+      <section id="skills" class="wrap" aria-label="موضوعات یادگیری"></section>
+      <section class="wrap perks" aria-label="امکانات آکادمی">
+        <a href="#projects"
+          ><i data-symbol="layers"></i><span><b>پروژه‌های تعاملی</b>ویرایش و اجرای کد در مرورگر</span></a
+        >
+        <a href="#private"
+          ><i data-symbol="teacher"></i><span><b>آموزش خصوصی</b>تمرین و رفع اشکال با مدرس</span></a
+        >
+        <a href="#paths"
+          ><i data-symbol="award"></i><span><b>تعیین سطح اولیه</b>پیدا کردن نقطهٔ شروع یادگیری</span></a
+        >
+        <a href="#playground"
+          ><i data-symbol="shield"></i><span><b>تمرین بدون نصب</b>روی موبایل، تبلت و کامپیوتر</span></a
+        >
       </section>
-      <section class="wrap lesson" id="private" aria-labelledby="private-title">
-        <div>
-          <h2 id="private-title">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <path
-                d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17 4a4 4 0 0 1 0 7.7M22 21v-2a4 4 0 0 0-3-3.8"
-              /></svg
-            >کلاس خصوصی برنامه‌نویسی
-          </h2>
-          <p class="lead">
-            کلاس یک‌به‌یکه. از جایی شروع می‌کنی که الان هستی و با سرعت خودت، روی پروژه‌ای که دوست داری
-            کار می‌کنی.
-          </p>
-          <ol class="steps">
-            <li>
-              <span aria-hidden="true">۱</span
-              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path
-                  d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4M17 3v4M3 10h18M8 14h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1"
-                />
-              </svg>
-              <h3>برنامه‌ریزی شخصی</h3>
-              <p>هدف و زمان کلاس رو با مدرس مشخص می‌کنی.</p>
-            </li>
-            <li>
-              <span aria-hidden="true">۲</span
-              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 4l-4 16" />
-              </svg>
-              <h3>تمرین با مدرس</h3>
-              <p>با راهنمایی مدرس، خودت کد می‌نویسی و تست می‌کنی.</p>
-            </li>
-            <li>
-              <span aria-hidden="true">۳</span
-              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path
-                  d="M13 18H9l-5 3 1-5a8 8 0 1 1 8 2ZM8 10h.1m3.4 0h.1m3.4 0h.1M20 9q5 4 1 9l1 4-6-2"
-                />
-              </svg>
-              <h3>بازخورد روی کد</h3>
-              <p>اشکال‌ها رو پیدا می‌کنی و تمرین بعدی رو می‌گیری.</p>
-            </li>
-          </ol>
-          <button class="btn yellow" data-signup data-consult>
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <path
-                d="M3 15v-3a9 9 0 1 1 18 0v5a4 4 0 0 1-4 4h-5M3 13q0-2 2-2h2v7H5q-2 0-2-2zM21 13q0-2-2-2h-2v7h2q2 0 2-2z"
-              /></svg
-            >درخواست مشاوره
-          </button>
+      <section class="wrap spotlight" aria-labelledby="focus-title">
+        <div class="spot-head">
+          <i data-symbol="flame"></i>
+          <h2 id="focus-title">پروژه‌های <span>پیشنهادی</span></h2>
+          <p>یکی رو انتخاب کن، کدش رو تغییر بده و نتیجه رو ببین.</p>
+          <a href="#projects">همهٔ پروژه‌ها<i data-symbol="arrow"></i></a>
         </div>
-        <div class="sample">
-          <div class="sample-title">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M4 5h16v12H4zM2 20h20" /></svg
-            >نمونهٔ پنل دانش‌آموز
-          </div>
-          <div class="window">
-            <div class="window-title">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M2 9l10-5 10 5-10 5L2 9ZM6 11v6q6 5 12 0v-6m4-2v7" /></svg
-              >پنل دانش‌آموز<span>نمونه</span>
-            </div>
-            <div role="tablist" aria-label="نمونهٔ پنل دانش‌آموز">
-              <button
-                role="tab"
-                id="sample-tab-0"
-                aria-controls="sample-0"
-                aria-selected="true"
-                tabindex="0"
-              >
-                جلسه</button
-              ><button
-                role="tab"
-                id="sample-tab-1"
-                aria-controls="sample-1"
-                aria-selected="false"
-                tabindex="-1"
-              >
-                تکلیف</button
-              ><button
-                role="tab"
-                id="sample-tab-2"
-                aria-controls="sample-2"
-                aria-selected="false"
-                tabindex="-1"
-              >
-                پیشرفت
-              </button>
-            </div>
-            <div id="sample-0" role="tabpanel" aria-labelledby="sample-tab-0" tabindex="0">
-              <div class="example">
-                <div>
-                  <h3>بازی حدس عدد</h3>
-                  <p>
-                    با شرط و حلقه در پایتون، بازی‌ای بساز که بعد از هر حدس بگه عدد بزرگ‌تره یا کوچک‌تر.
-                  </p>
-                  <small>سطح مقدماتی · جلسهٔ سوم</small>
-                </div>
-                <div class="path-icon art-0" aria-hidden="true"></div>
-              </div>
-              <div class="sample-progress">
-                <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
-              </div>
-            </div>
-            <div id="sample-1" role="tabpanel" aria-labelledby="sample-tab-1" tabindex="0" hidden>
-              <div class="example">
-                <div>
-                  <h3>چند بار حدس زدی؟</h3>
-                  <p>
-                    به بازی یک شمارنده اضافه کن. بعد از هر حدس، یک واحد بهش اضافه کن و آخر بازی تعداد
-                    حدس‌ها رو نشون بده.
-                  </p>
-                  <small>تمرین پایتون · تا جلسهٔ بعد</small>
-                </div>
-                <div class="path-icon python-art" aria-hidden="true"></div>
-              </div>
-              <div class="sample-progress">
-                <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
-              </div>
-            </div>
-            <div id="sample-2" role="tabpanel" aria-labelledby="sample-tab-2" tabindex="0" hidden>
-              <div class="example">
-                <div>
-                  <h3>۳ مرحله از ۴ مرحله</h3>
-                  <p>
-                    ورودی، شرط و حلقه رو تمرین کردی. قدم آخر اینه که شمارنده رو اضافه کنی و همهٔ حالت‌های
-                    بازی رو آزمایش کنی.
-                  </p>
-                  <small>پروژهٔ اول · حدس عدد</small>
-                </div>
-                <div class="path-icon python-art" aria-hidden="true"></div>
-              </div>
-              <div class="sample-progress">
-                <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
-              </div>
-            </div>
-          </div>
-        </div>
+        <div class="spot-cards"></div>
       </section>
-      <section id="projects" class="wrap" aria-labelledby="projects-title"></section>
-      <section class="wrap lab" id="playground" aria-labelledby="lab-heading">
-        <h2 id="lab-heading">
-          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-            <path
-              d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 8h20M6 5.5h.2M9 5.5h.2M8 12l-2 2 2 2m8-4 2 2-2 2m-3-5-2 6"
-            /></svg
-          >اولین کدت رو همین‌جا بنویس!
-        </h2>
-        <p class="lead" id="prompt">
-          پیام سلام رو عوض کن، یک رنگ دیگه انتخاب کن و «اجرای کد» رو بزن. این تمرین با دستورهای سادهٔ
-          پی‌تن توی مرورگر خودت اجرا می‌شه.
-        </p>
-        <div class="studio">
-          <div class="editor">
-            <div class="filename">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M14 2H5v20h14V7l-5-5v5h5" /></svg
-              >p10.txt
-            </div>
-            <div class="code-pad" dir="ltr">
-              <div id="gutter" aria-hidden="true"></div>
-              <div class="code-sheet">
-                <pre aria-hidden="true" id="highlight"></pre>
-                <textarea
-                  id="code"
-                  aria-label="ویرایش کد"
-                  aria-describedby="prompt"
-                  dir="ltr"
-                  spellcheck="false"
-                  wrap="off"
-                  autocorrect="off"
-                  autocapitalize="off"
-                  autocomplete="off"
-                  maxlength="700"
-                >
-say("سلام!")
-color("blue")
-move(30)</textarea>
-              </div>
-            </div>
-            <div class="runner">
-              <button class="btn yellow" id="run">
-                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 3l14 9-14 9z" /></svg
-                >اجرای کد
-              </button>
-              <button class="btn outline" id="restore">
-                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg
-                >شروع دوباره
-              </button>
-            </div>
-          </div>
-          <div class="stage">
-            <span class="result-label"
-              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M2 3h20v14H2zM12 17v4M7 21h10" /></svg
-              >خروجی</span
-            >
-            <div id="speech" dir="auto">سلام!</div>
-            <div class="sprite">
-              <img loading="lazy" src="/buddy.webp" width="1180" height="885" alt="شخصیت پی‌تن" />
-            </div>
-          </div>
+      <section id="categories-grid" class="wrap" aria-labelledby="skill-title">
+        <small class="eyebrow"
+          ><i data-symbol="grid"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect width="7" height="7" x="3" y="3" rx="1" />
+              <rect width="7" height="7" x="14" y="3" rx="1" />
+              <rect width="7" height="7" x="14" y="14" rx="1" />
+              <rect width="7" height="7" x="3" y="14" rx="1" /></svg></i
+          >دسته‌بندی‌ها</small
+        >
+        <div class="section-line">
+          <h2 id="skill-title"><span class="leaf">هر مهارتی</span> که بخوای، اینجاست</h2>
+          <a href="#courses">همهٔ دوره‌ها<i data-symbol="arrow"></i></a>
         </div>
-        <p role="alert" id="problem" hidden></p>
-        <p role="status" id="feedback"></p>
-        <details class="commands">
-          <summary>راهنمای دستورها و نمونه‌کد</summary>
-          <p>
-            روی هر دستور بزن تا به انتهای کدت اضافه بشه. هر خط یک دستور، تا ۱۲ خط. برای اجرا می‌تونی از
-            <bdi dir="ltr">Ctrl + Enter</bdi> هم استفاده کنی.
-          </p>
-          <ul>
-            <li><button dir="ltr">say("آفرین!")</button>پیامی تا ۳۲ حرف بین دو گیومه بنویس.</li>
-            <li>
-              <button dir="ltr">color("green")</button>رنگ شخصیت رو عوض کن. رنگ‌ها
-              <bdi dir="ltr">yellow, blue, green, purple, red, pink</bdi>
-            </li>
-            <li>
-              <button dir="ltr">move(-40)</button>از مرکز جابه‌جا شو. عددی از ۸۰− تا ۸۰ بنویس. مثبت برای
-              راست و منفی برای چپ.
-            </li>
-            <li><button dir="ltr">jump()</button>یک بار بپر. برای چند پرش، دستور رو تکرار کن.</li>
-          </ul>
-        </details>
-        <div class="lab-switch">
-          <button class="btn navy" aria-controls="advanced-lab" aria-expanded="false" id="open-lab">
-            تمرین پایتون و طراحی وب
-          </button>
-          <span role="status" id="lab-status"></span>
-        </div>
-        <div id="advanced-lab" hidden></div>
+        <div class="topics"></div>
       </section>
       <section class="catalog" id="courses" aria-labelledby="catalog-title">
         <div class="wrap">
           <div class="catalog-head">
-            <h2 id="catalog-title">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-                <rect x="4" y="4" width="16" height="13" rx="2" />
-                <path d="M2 17h20v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" /></svg
-              >دوره‌های آموزشی
-            </h2>
+            <div>
+              <small class="eyebrow"><i data-symbol="video"></i>دوره‌های آموزشی</small>
+              <h2 id="catalog-title">دوره‌های <span class="leaf">پی‌تن آکادمی</span></h2>
+            </div>
             <label class="search"
               ><input
                 type="search"
@@ -625,6 +362,348 @@ move(30)</textarea>
           <noscript>برای جست‌وجو و ثبت درخواست، جاوااسکریپت مرورگر را فعال کنید.</noscript>
         </div>
       </section>
+      <div class="private-band">
+        <section class="wrap lesson" id="private" aria-labelledby="private-title">
+          <div>
+            <small class="eyebrow"><i data-symbol="teacher"></i>کلاس خصوصی برنامه‌نویسی</small>
+            <h2 id="private-title">یادگیری با <span class="leaf">راهنمایی مدرس</span></h2>
+            <p class="lead">
+              کلاس یک‌به‌یکه. از جایی شروع می‌کنی که الان هستی و با سرعت خودت، روی پروژه‌ای که دوست داری
+              کار می‌کنی.
+            </p>
+            <ol class="steps">
+              <li>
+                <span aria-hidden="true">۱</span
+                ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4M17 3v4M3 10h18M8 14h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1"
+                  />
+                </svg>
+                <h3>برنامه‌ریزی شخصی</h3>
+                <p>هدف و زمان کلاس رو با مدرس مشخص می‌کنی.</p>
+              </li>
+              <li>
+                <span aria-hidden="true">۲</span
+                ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 4l-4 16" />
+                </svg>
+                <h3>تمرین با مدرس</h3>
+                <p>با راهنمایی مدرس، خودت کد می‌نویسی و تست می‌کنی.</p>
+              </li>
+              <li>
+                <span aria-hidden="true">۳</span
+                ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M13 18H9l-5 3 1-5a8 8 0 1 1 8 2ZM8 10h.1m3.4 0h.1m3.4 0h.1M20 9q5 4 1 9l1 4-6-2"
+                  />
+                </svg>
+                <h3>بازخورد روی کد</h3>
+                <p>اشکال‌ها رو پیدا می‌کنی و تمرین بعدی رو می‌گیری.</p>
+              </li>
+              <li>
+                <i data-symbol="chart"></i>
+                <h3>پیگیری پیشرفت</h3>
+                <p>جلسه‌ها و تکالیفت رو در پنل دانش‌آموز می‌بینی.</p>
+              </li>
+            </ol>
+            <button class="btn yellow" data-signup data-consult>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M3 15v-3a9 9 0 1 1 18 0v5a4 4 0 0 1-4 4h-5M3 13q0-2 2-2h2v7H5q-2 0-2-2zM21 13q0-2-2-2h-2v7h2q2 0 2-2z"
+                /></svg
+              >درخواست مشاوره
+            </button>
+          </div>
+          <div class="sample">
+            <div class="sample-title">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M4 5h16v12H4zM2 20h20" /></svg
+              >نمونهٔ پنل دانش‌آموز
+            </div>
+            <div class="window">
+              <div class="window-title">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M2 9l10-5 10 5-10 5L2 9ZM6 11v6q6 5 12 0v-6m4-2v7" /></svg
+                >پنل دانش‌آموز<span>نمونه</span>
+              </div>
+              <div role="tablist" aria-label="نمونهٔ پنل دانش‌آموز">
+                <button
+                  role="tab"
+                  id="sample-tab-0"
+                  aria-controls="sample-0"
+                  aria-selected="true"
+                  tabindex="0"
+                >
+                  جلسه</button
+                ><button
+                  role="tab"
+                  id="sample-tab-1"
+                  aria-controls="sample-1"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  تکلیف</button
+                ><button
+                  role="tab"
+                  id="sample-tab-2"
+                  aria-controls="sample-2"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  پیشرفت
+                </button>
+              </div>
+              <div id="sample-0" role="tabpanel" aria-labelledby="sample-tab-0" tabindex="0">
+                <div class="example">
+                  <div>
+                    <h3>بازی حدس عدد</h3>
+                    <p>
+                      با شرط و حلقه در پایتون، بازی‌ای بساز که بعد از هر حدس بگه عدد بزرگ‌تره یا کوچک‌تر.
+                    </p>
+                    <small>سطح مقدماتی · جلسهٔ سوم</small>
+                  </div>
+                  <div class="path-icon art-0" aria-hidden="true"></div>
+                </div>
+                <div class="sample-progress">
+                  <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
+                </div>
+              </div>
+              <div id="sample-1" role="tabpanel" aria-labelledby="sample-tab-1" tabindex="0" hidden>
+                <div class="example">
+                  <div>
+                    <h3>چند بار حدس زدی؟</h3>
+                    <p>
+                      به بازی یک شمارنده اضافه کن. بعد از هر حدس، یک واحد بهش اضافه کن و آخر بازی تعداد
+                      حدس‌ها رو نشون بده.
+                    </p>
+                    <small>تمرین پایتون · تا جلسهٔ بعد</small>
+                  </div>
+                  <div class="path-icon python-art" aria-hidden="true"></div>
+                </div>
+                <div class="sample-progress">
+                  <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
+                </div>
+              </div>
+              <div id="sample-2" role="tabpanel" aria-labelledby="sample-tab-2" tabindex="0" hidden>
+                <div class="example">
+                  <div>
+                    <h3>۳ مرحله از ۴ مرحله</h3>
+                    <p>
+                      ورودی، شرط و حلقه رو تمرین کردی. قدم آخر اینه که شمارنده رو اضافه کنی و همهٔ
+                      حالت‌های بازی رو آزمایش کنی.
+                    </p>
+                    <small>پروژهٔ اول · حدس عدد</small>
+                  </div>
+                  <div class="path-icon python-art" aria-hidden="true"></div>
+                </div>
+                <div class="sample-progress">
+                  <progress value="3" max="4" aria-label="پیشرفت پروژهٔ نمونه"></progress>۷۵٪ تکمیل شده
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="paths" id="paths" aria-labelledby="paths-title">
+        <div class="wrap">
+          <div class="path-head">
+            <div>
+              <small class="eyebrow"><i data-symbol="route"></i>مسیرهای یادگیری</small>
+              <h2 id="paths-title">نقشهٔ راه از <span class="leaf">صفر تا پروژه</span></h2>
+            </div>
+            <div class="path-actions">
+              <button class="btn" id="compare-paths" aria-haspopup="dialog">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 7h18l-4-4m4 14H3l4 4" />
+                </svg>
+                مقایسهٔ مسیرها
+              </button>
+              <button class="btn" id="guide" aria-haspopup="dialog">
+                کدوم مسیر مناسب منه؟<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.3 7.7l-2.55 6.05L7.7 16.3l2.55-6.05zM12 12h.01"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="path-grid">
+            <button
+              data-track="0"
+              data-code="python"
+              aria-label="مسیر شروع برنامه‌نویسی"
+              aria-haspopup="dialog"
+            >
+              <span class="path-icon art-0" aria-hidden="true"></span>شروع برنامه‌نویسی
+            </button>
+            <button data-track="1" data-code="web" aria-label="مسیر طراحی سایت" aria-haspopup="dialog">
+              <span class="path-icon art-1" aria-hidden="true"></span>طراحی سایت
+            </button>
+            <button
+              data-track="2"
+              data-code="frontend"
+              aria-label="مسیر فرانت‌اند"
+              aria-haspopup="dialog"
+            >
+              <span class="path-icon art-2" aria-hidden="true"></span>فرانت‌اند
+            </button>
+            <button data-track="3" data-code="backend" aria-label="مسیر بک‌اند" aria-haspopup="dialog">
+              <span class="path-icon art-3" aria-hidden="true"></span>بک‌اند
+            </button>
+            <button data-track="4" data-code="ai" aria-label="مسیر هوش مصنوعی" aria-haspopup="dialog">
+              <span class="path-icon art-4" aria-hidden="true"></span>هوش مصنوعی
+            </button>
+            <button
+              data-track="5"
+              data-code="tools"
+              aria-label="مسیر ابزارهای توسعه"
+              aria-haspopup="dialog"
+            >
+              <span class="path-icon art-5" aria-hidden="true"></span>ابزارهای توسعه
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="wrap numbers" aria-label="امکانات آموزشی"></section>
+      <section id="projects" class="wrap" aria-labelledby="projects-title"></section>
+      <section class="wrap lab" id="playground" aria-labelledby="lab-heading">
+        <h2 id="lab-heading">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 8h20M6 5.5h.2M9 5.5h.2M8 12l-2 2 2 2m8-4 2 2-2 2m-3-5-2 6"
+            /></svg
+          >اولین کدت رو همین‌جا بنویس!
+        </h2>
+        <p class="lead" id="prompt">
+          پیام سلام رو عوض کن، یک رنگ دیگه انتخاب کن و «اجرای کد» رو بزن. این تمرین با دستورهای سادهٔ
+          پی‌تن توی مرورگر خودت اجرا می‌شه.
+        </p>
+        <div class="studio">
+          <div class="editor">
+            <div class="filename">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M14 2H5v20h14V7l-5-5v5h5" /></svg
+              >p10.txt
+            </div>
+            <div class="code-pad" dir="ltr">
+              <div id="gutter" aria-hidden="true"></div>
+              <div class="code-sheet">
+                <pre aria-hidden="true" id="highlight"></pre>
+                <textarea
+                  id="code"
+                  aria-label="ویرایش کد"
+                  aria-describedby="prompt"
+                  dir="ltr"
+                  spellcheck="false"
+                  wrap="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  maxlength="700"
+                >
+say("سلام!")
+color("blue")
+move(30)</textarea>
+              </div>
+            </div>
+            <div class="runner">
+              <button class="btn yellow" id="run">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 3l14 9-14 9z" /></svg
+                >اجرای کد
+              </button>
+              <button class="btn outline" id="restore">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg
+                >شروع دوباره
+              </button>
+            </div>
+          </div>
+          <div class="stage">
+            <span class="result-label"
+              ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 3h20v14H2zM12 17v4M7 21h10" /></svg
+              >خروجی</span
+            >
+            <div id="speech" dir="auto">سلام!</div>
+            <div class="sprite">
+              <button class="buddy" type="button" aria-label="به پی‌تن سلام کن">
+                <img class="mascot" src="/buddy.webp" width="1180" height="885" alt="" loading="lazy" />
+                <span class="buddy-note" role="status"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p role="alert" id="problem" hidden></p>
+        <p role="status" id="feedback"></p>
+        <details class="commands">
+          <summary>راهنمای دستورها و نمونه‌کد</summary>
+          <p>
+            روی هر دستور بزن تا به انتهای کدت اضافه بشه. هر خط یک دستور، تا ۱۲ خط. برای اجرا می‌تونی از
+            <bdi dir="ltr">Ctrl + Enter</bdi> هم استفاده کنی.
+          </p>
+          <ul>
+            <li><button dir="ltr">say("آفرین!")</button>پیامی تا ۳۲ حرف بین دو گیومه بنویس.</li>
+            <li>
+              <button dir="ltr">color("green")</button>رنگ شخصیت رو عوض کن. رنگ‌ها
+              <bdi dir="ltr">yellow, blue, green, purple, red, pink</bdi>
+            </li>
+            <li>
+              <button dir="ltr">move(-40)</button>از مرکز جابه‌جا شو. عددی از ۸۰− تا ۸۰ بنویس. مثبت برای
+              راست و منفی برای چپ.
+            </li>
+            <li><button dir="ltr">jump()</button>یک بار بپر. برای چند پرش، دستور رو تکرار کن.</li>
+          </ul>
+        </details>
+        <div class="lab-switch">
+          <button class="btn navy" aria-controls="advanced-lab" aria-expanded="false" id="open-lab">
+            تمرین پایتون و طراحی وب
+          </button>
+          <span role="status" id="lab-status"></span>
+        </div>
+        <div id="advanced-lab" hidden></div>
+      </section>
+      <section id="ways" aria-labelledby="ways-title">
+        <div class="wrap">
+          <small class="eyebrow"><i data-symbol="spark"></i>روش‌های یادگیری</small>
+          <h2 id="ways-title">چطور می‌خوای <span class="leaf">شروع کنی؟</span></h2>
+          <div class="way-cards">
+            <article>
+              <i data-symbol="terminal"></i>
+              <h3>تمرین آزاد</h3>
+              <p>بدون نیاز به ثبت‌نام</p>
+              <ul>
+                <li>اجرای کد در مرورگر</li>
+                <li>تغییر کد بازی‌ها و پروژه‌ها</li>
+                <li>ذخیرهٔ پیشرفت مسیر روی همین دستگاه</li>
+              </ul>
+              <a href="#projects">انتخاب پروژه</a>
+            </article>
+            <article>
+              <i data-symbol="user"></i>
+              <h3>عضویت در آکادمی</h3>
+              <p>برای ادامهٔ تمرین روی دستگاه‌های مختلف</p>
+              <ul>
+                <li>ذخیرهٔ دوره‌های دلخواه</li>
+                <li>دیدن سابقهٔ تمرین‌ها و پیشرفت مسیر</li>
+                <li>تمرین پیشنهادی هر روز</li>
+              </ul>
+              <button data-member><span data-member-label>ورود و ثبت‌نام</span></button>
+            </article>
+            <article>
+              <i data-symbol="teacher"></i>
+              <h3>کلاس خصوصی</h3>
+              <p>زمان و شهریه با هماهنگی مدرس</p>
+              <ul>
+                <li>برنامهٔ متناسب با سطح و هدف تو</li>
+                <li>تمرین و رفع اشکال با مدرس</li>
+                <li>پنل اختصاصی جلسه‌ها و تکالیف</li>
+              </ul>
+              <button data-signup data-private>درخواست کلاس خصوصی</button>
+            </article>
+          </div>
+        </div>
+      </section>
       <section class="wrap public-list" id="latest" hidden>
         <div class="path-head">
           <h2>تازه‌های مجله</h2>
@@ -740,6 +819,71 @@ move(30)</textarea>
         <a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط استفاده</a>
       </div>
     </footer>
+    <div class="dock" aria-label="دسترسی سریع" role="navigation">
+      <a href="#top" class="dock-home"
+        ><i data-symbol="home"
+          ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+            <path
+              d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+            /></svg></i
+        >خانه</a
+      >
+      <button data-member="courses" aria-label="دوره‌های ذخیره‌شده">
+        <i data-symbol="heart"
+          ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+            /></svg></i
+        >ذخیره‌ها
+      </button>
+    </div>
+    <button class="help-float" aria-label="مشاوره و پشتیبانی" aria-haspopup="dialog">
+      <i data-symbol="headset"></i>
+    </button>
+    <a class="up-float" href="#top" aria-label="بالای صفحه" hidden><i data-symbol="up"></i></a>
+    <dialog id="help-pop" aria-labelledby="help-title">
+      <button class="close" aria-label="بستن"><i data-symbol="close"></i></button>
+      <h2 id="help-title">چطور کمکت کنیم؟</h2>
+      <button class="choice" data-signup data-consult>
+        <i data-symbol="headset"></i>درخواست مشاوره<i data-symbol="arrow"></i>
+      </button>
+      <a href="#faq" class="choice"
+        ><i data-symbol="question"></i>سؤالات متداول<i data-symbol="arrow"></i
+      ></a>
+      <a href="/contact" class="choice"
+        ><i data-symbol="phone"></i>تماس با آکادمی<i data-symbol="arrow"></i
+      ></a>
+    </dialog>
+    <dialog id="learn-tour" aria-labelledby="tour-title">
+      <button class="close" aria-label="بستن"><i data-symbol="close"></i></button>
+      <h2 id="tour-title">آشنایی با پی‌تن</h2>
+      <div class="tour-slides">
+        <article>
+          <img loading="lazy" src="/learn-hero.webp" alt="" />
+          <h3>مسیر خودت رو پیدا کن</h3>
+          <p>به چهار سؤال کوتاه جواب بده تا مسیر مناسب و اولین تمرینت رو پیدا کنی.</p>
+          <a href="#paths">انتخاب مسیر<i data-symbol="arrow"></i></a>
+        </article>
+        <article hidden>
+          <img loading="lazy" src="/buddy.webp" alt="" />
+          <h3>اولین کدت رو اجرا کن</h3>
+          <p>با چند دستور ساده پی‌تن رو حرکت بده. بعد کد بازی حدس عدد یا ماشین‌حساب رو تغییر بده.</p>
+          <a href="#playground">شروع کدنویسی<i data-symbol="arrow"></i></a>
+        </article>
+        <article hidden>
+          <img loading="lazy" src="/classroom.webp" alt="" />
+          <h3>با مدرس تمرین کن</h3>
+          <p>نمونهٔ یک جلسه، تمرین و گزارش پیشرفت رو ببین و برای هماهنگی کلاس درخواست بده.</p>
+          <a href="#private">آشنایی با کلاس خصوصی<i data-symbol="arrow"></i></a>
+        </article>
+      </div>
+      <div class="tour-controls">
+        <button aria-label="قبلی"><i data-symbol="right"></i></button><span></span
+        ><button aria-label="بعدی"><i data-symbol="arrow"></i></button
+        ><button class="tour-toggle"></button>
+      </div>
+    </dialog>
     <dialog id="roadmap" aria-labelledby="road-title">
       <button class="close" aria-label="بستن">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20" /></svg>

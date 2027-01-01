@@ -5,6 +5,9 @@ import { populateHome } from './public-home'
 import type { Site } from './site-types'
 import { bindPlayground } from './playground'
 import { bindRoadmap } from './roadmap'
+import { bindAcademy, decorateCatalog } from './academy'
+import { bindHomeBottom } from './home-bottom'
+import './academy.css'
 
 // An installed copy from before the public site launched may still start at /.
 const query = new URLSearchParams(location.search)
@@ -263,6 +266,7 @@ async function loadWebsite() {
         if (revision !== 'new') {
           published = site
           populateHome(site)
+          decorateCatalog(site.paths, site.courses)
           if (!site.categories.includes(group)) group = ''
           render()
         }
@@ -307,6 +311,8 @@ async function loadWebsite() {
 bindHero()
 bindPersonal()
 bindProjects()
+bindAcademy()
+bindHomeBottom()
 void loadWebsite()
 bindPlayground()
 

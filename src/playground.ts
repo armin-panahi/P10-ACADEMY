@@ -8,7 +8,7 @@ export function bindPlayground() {
   const highlight = root.querySelector('pre')!
   const stage = root.querySelector<HTMLElement>('.stage')!
   const sprite = stage.querySelector<HTMLElement>('.sprite')!
-  const buddy = sprite.querySelector('img')!
+  const buddy = sprite.querySelector<HTMLButtonElement>('.buddy')!
   const speech = stage.querySelector<HTMLElement>('#speech')!
   const feedback = root.querySelector<HTMLElement>('#feedback')!
   const problem = root.querySelector<HTMLElement>('#problem')!

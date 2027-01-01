@@ -37,13 +37,18 @@ function shell(brand) {
       .replaceAll('href="#', 'href="/#')
       .replaceAll('href="/#top"', 'href="/"')
 
-      .replace(/src="\/p10-logo(?:-reverse)?\.svg"/g, (match) =>
+      .replace(/src="\/p10-(?:logo(?:-reverse)?|mark)\.svg"/g, (match) =>
         brand.logo ? 'src="' + escape(brand.logo) + '"' : match,
       )
       .replaceAll('alt="پی‌تن آکادمی', () => 'alt="' + escape(brand.name))
+      .replace(
+        /<b class="hero-brand">[^<]*<\/b>/,
+        () => '<b class="hero-brand">' + escape(brand.name) + '</b>',
+      )
   return {
     header: shared(
       fragment('header', ' class="mast"') +
+        fragment('div', ' class="dock"') +
         fragment('dialog', ' id="finder"') +
         fragment('dialog', ' id="login"'),
     ),
@@ -506,9 +511,11 @@ export function renderPage(path, site, dev = false) {
     html:
       '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff">' +
       meta +
-      '<script src="/appearance.js"></script><link rel="icon" href="/p10-mark.svg"><link rel="stylesheet" href="' +
-      (dev ? '/src/landing.css' : '/reader-theme.css') +
-      '"><link rel="stylesheet" href="/explore.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/members.css"><script type="application/ld+json">' +
+      '<script src="/appearance.js"></script><link rel="icon" href="/p10-mark.svg">' +
+      (dev
+        ? '<link rel="stylesheet" href="/src/landing.css"><link rel="stylesheet" href="/src/academy.css">'
+        : '<link rel="stylesheet" href="/reader-theme.css">') +
+      '<link rel="stylesheet" href="/explore.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/members.css"><script type="application/ld+json">' +
       json(schema) +
       '</script></head><body id="top"><a class="skip" href="#main">پرش به محتوای اصلی</a>' +
       header +
