@@ -8,6 +8,7 @@ import { bindRoadmap } from './roadmap'
 import { bindAcademy, decorateCatalog } from './academy'
 import { bindHomeBottom } from './home-bottom'
 import './academy.css'
+import './navigation.css'
 
 // An installed copy from before the public site launched may still start at /.
 const query = new URLSearchParams(location.search)
@@ -37,7 +38,6 @@ if (query.has('view')) {
 
 const pick = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
-const categories = pick('#categories')
 const normalize = (s: string) =>
   s
     .normalize('NFKC')
@@ -70,11 +70,11 @@ pick('#courses .filters').onclick = (e) => {
     render()
   }
 }
-categories.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLElement>('[data-filter]')
+pick('#links').addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLElement>('[data-filter], [data-catalog-filter]')
   if (link) {
     search.value = ''
-    group = link.dataset.filter || ''
+    group = link.dataset.filter ?? link.dataset.catalogFilter ?? ''
     render()
   }
 })

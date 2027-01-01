@@ -27,6 +27,8 @@ const publicFiles = [
   'appearance.js',
   'traffic.js',
   'explore.js',
+  'navigation.js',
+  'nav-icons.svg',
   'explore.css',
   'members.js',
   'members.css',

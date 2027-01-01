@@ -2,6 +2,88 @@ import assert from 'node:assert/strict'
 
 export function registerHome(test, preview) {
   test(
+    'desktop academy menus switch panels, filter popular courses and work on course pages',
+    { timeout: 60000 },
+    async (t) => {
+      const { base, browser } = await preview(t, '4356')
+      const page = await browser.newPage({
+        colorScheme: 'dark',
+        reducedMotion: 'reduce',
+        viewport: { width: 1440, height: 900 },
+      })
+      page.setDefaultTimeout(10000)
+      await page.goto(base)
+      await page.locator('html[data-theme="dark"]').waitFor()
+      const trigger = (key) => page.locator(`#links button[data-menu="${key}"]`)
+      const open = async (key) => {
+        const button = trigger(key)
+        const panel = page.locator('#menu-' + key)
+        assert.equal(await button.getAttribute('aria-controls'), 'menu-' + key)
+        await button.click()
+        await panel.waitFor()
+        assert.equal(await button.getAttribute('aria-expanded'), 'true')
+        assert.equal(await page.locator('#links [data-menu][aria-expanded="true"]').count(), 1)
+        const bar = await page.locator('.mast .bar').boundingBox()
+        const box = await panel.boundingBox()
+        assert.ok(key === 'more' ? box.width < bar.width / 2 : Math.abs(box.width - bar.width) <= 2)
+        return panel
+      }
+
+      const courses = await open('courses')
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('#menu-courses use')].every((icon) => icon.getBBox().width > 0),
+      )
+      await courses.locator('[data-catalog-filter="پایتون"]').click()
+      await page.waitForURL(base + '/#courses')
+      await courses.waitFor({ state: 'hidden' })
+      assert.equal(await page.locator('#courses [data-category]:visible').count(), 1)
+      await page.locator('#courses [data-code="python"]').waitFor()
+      await open('courses')
+      const popular = await open('popular')
+      assert.equal(await courses.isVisible(), false)
+      await popular.locator('a[href="/courses/html-css"]:visible').first().waitFor()
+      const python = popular.locator('[data-topic]').filter({ hasText: 'پایتون' })
+      await python.click()
+      assert.equal(await python.getAttribute('aria-pressed'), 'true')
+      assert.equal(await popular.locator('[data-topic][aria-pressed="true"]').count(), 1)
+      await popular.locator('a[href="/courses/python"]:visible').first().click()
+      await page.waitForURL(base + '/courses/python')
+
+      const paths = await open('paths')
+      assert.equal(await paths.locator('a[href^="/paths/"]:visible').count(), 6)
+      await page.keyboard.press('Escape')
+      await paths.waitFor({ state: 'hidden' })
+      assert.equal(await trigger('paths').getAttribute('aria-expanded'), 'false')
+      assert.ok(await trigger('paths').evaluate((el) => document.activeElement === el))
+      const more = await open('more')
+      await more.locator('a[href="/about"]').waitFor()
+      await more.locator('a[href="/contact"]').waitFor()
+      await trigger('more').click()
+      await more.waitFor({ state: 'hidden' })
+      await open('courses')
+      await page.mouse.click(5, 550)
+      await courses.waitFor({ state: 'hidden' })
+      assert.equal(await trigger('courses').getAttribute('aria-expanded'), 'false')
+      await trigger('more').press('ArrowDown')
+      assert.ok(await more.locator('a[href="/about"]').evaluate((el) => document.activeElement === el))
+      await page.setViewportSize({ width: 1030, height: 790 })
+      await page.locator('.dock .menu').click()
+      await page.locator('#browse').waitFor()
+      assert.equal(await page.locator('#links [data-menu]').count(), 0)
+      await page.setViewportSize({ width: 1031, height: 790 })
+      await trigger('more').waitFor()
+      assert.equal(await more.isVisible(), false)
+      await open('popular')
+      await popular.locator('.topic-results > a').click()
+      await page.waitForURL(
+        (url) => url.hash === '#courses' && url.searchParams.get('category') === 'فرانت‌اند',
+      )
+      await page.locator('#courses [data-group="فرانت‌اند"][aria-pressed="true"]').waitFor()
+      assert.equal(await page.locator('#courses [data-category]:visible').count(), 3)
+    },
+  )
+
+  test(
     'academy homepage connects responsive navigation, discovery, projects, saving and consultation',
     { timeout: 60000 },
     async (t) => {

@@ -172,7 +172,15 @@ export function populateHome(site: Site) {
       detail: {
         groups: categories,
         paths: paths.map((p) => [p.title, '/paths/' + p.slug, p.skills.join(' '), '', p.art]),
-        courses: courses.map((c) => [c.title, '/courses/' + c.slug, c.summary, c.category, c.art]),
+        courses: courses.map((c) => [
+          c.title,
+          '/courses/' + c.slug,
+          c.summary,
+          c.category,
+          c.art,
+          c.status,
+          c.image,
+        ]),
         articles: articles.map((a) => [a.title, '/magazine/' + a.slug, a.category + ' ' + a.summary]),
       },
     }),

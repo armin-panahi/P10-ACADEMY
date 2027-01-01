@@ -1,7 +1,11 @@
 // Shared by the static home page and the server-rendered catalog and magazine.
+import { desktopNavigation } from './navigation.js'
+
 const pick = (selector) => document.querySelector(selector)
 const menu = pick('.menu')
-const links = pick('nav')
+const links = pick('#links')
+const mobile = matchMedia('(max-width: 1030px)')
+const desktop = desktopNavigation(links, mobile)
 const browse = pick('#browse')
 const categories = pick('#categories')
 function showCategories(open) {
@@ -11,7 +15,10 @@ function showCategories(open) {
 function showMenu(open) {
   links.classList.toggle('open', open)
   menu.setAttribute('aria-expanded', String(open))
-  if (!open) showCategories(false)
+  if (!open) {
+    showCategories(false)
+    desktop.close()
+  }
 }
 menu.onclick = (event) => {
   const open = !links.classList.contains('open')
@@ -22,6 +29,7 @@ menu.onclick = (event) => {
 browse.onclick = () => showCategories(categories.hidden)
 function dismissMenus(e) {
   if (!(e.target instanceof Element)) return
+  if (!e.target.closest('.nav-drop')) desktop.close()
   if (!e.target.closest('.course-menu')) showCategories(false)
   if (!e.target.closest('nav,.menu') || (e.type === 'click' && e.target.closest('a'))) showMenu(false)
 }
@@ -29,6 +37,7 @@ document.addEventListener('click', dismissMenus)
 document.addEventListener('focusin', dismissMenus)
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
+  desktop.close(true)
   if (!categories.hidden) {
     showCategories(false)
     browse.focus()
@@ -37,7 +46,6 @@ document.addEventListener('keydown', (e) => {
     menu.focus()
   }
 })
-const mobile = matchMedia('(max-width: 1030px)')
 function arrangeNavigation() {
   showMenu(false)
   const dock = pick('.dock')
@@ -192,6 +200,7 @@ finder.onkeydown = (e) => {
 const artOrder = ['python', 'html', 'react', 'db', 'ai', 'git']
 function populate(data) {
   const { courses, paths, articles, groups } = data
+  desktop.render(data, onHome)
   const quick = [
     ['کلاس خصوصی', '/#private'],
     ['کدنویسی آنلاین', '/#playground'],

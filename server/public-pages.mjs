@@ -57,7 +57,15 @@ function shell(brand) {
 }
 const directory = (site) => ({
   groups: site.categories,
-  courses: site.courses.map((c) => [c.title, '/courses/' + c.slug, c.summary, c.category, c.art]),
+  courses: site.courses.map((c) => [
+    c.title,
+    '/courses/' + c.slug,
+    c.summary,
+    c.category,
+    c.art,
+    c.status,
+    c.image,
+  ]),
   paths: site.paths.map((p) => [p.title, '/paths/' + p.slug, p.skills.join(' '), '', p.art]),
   articles: site.articles.map((a) => [a.title, '/magazine/' + a.slug, a.category + ' ' + a.summary]),
 })
