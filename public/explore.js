@@ -1,11 +1,13 @@
 // Shared by the static home page and the server-rendered catalog and magazine.
 import { desktopNavigation } from './navigation.js'
+import { academyFooter } from './footer.js'
 
 const pick = (selector) => document.querySelector(selector)
 const menu = pick('.menu')
 const links = pick('#links')
 const mobile = matchMedia('(max-width: 1030px)')
 const desktop = desktopNavigation(links, mobile)
+const footer = academyFooter(pick('.wide-footer'))
 const browse = pick('#browse')
 const categories = pick('#categories')
 function showCategories(open) {
@@ -201,6 +203,7 @@ const artOrder = ['python', 'html', 'react', 'db', 'ai', 'git']
 function populate(data) {
   const { courses, paths, articles, groups } = data
   desktop.render(data, onHome)
+  footer(data.brand)
   const quick = [
     ['کلاس خصوصی', '/#private'],
     ['کدنویسی آنلاین', '/#playground'],

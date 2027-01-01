@@ -256,7 +256,7 @@ test('public home and private shortcuts keep their own pages online and offline'
   await ctx.setOffline(true)
   await p.goto(base + '/')
   assert.equal(await p.locator('body#top').count(), 1)
-  await p.locator('a[href="/connect.html"]').click()
+  await p.getByRole('link', { name: 'بررسی اتصال', exact: true }).click()
   await p.locator('#main-result[data-state="failed"]').waitFor()
   await p.locator('#backup-result[data-state="failed"]').waitFor()
   assert.equal(await p.locator('#go').isVisible(), false)

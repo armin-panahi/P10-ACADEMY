@@ -35,7 +35,7 @@ export function populateHome(site: Site) {
   const data = JSON.parse(schema.textContent!)
   for (const part of data['@graph']) part.name = brand.name
   schema.textContent = JSON.stringify(data)
-  document.querySelectorAll<HTMLImageElement>('.brand img, footer img').forEach((el) => {
+  document.querySelectorAll<HTMLImageElement>('.brand img, footer .columns img').forEach((el) => {
     if (brand.logo) el.src = brand.logo
     el.alt = brand.name
   })
@@ -170,6 +170,7 @@ export function populateHome(site: Site) {
   window.dispatchEvent(
     new CustomEvent('p10-directory', {
       detail: {
+        brand,
         groups: categories,
         paths: paths.map((p) => [p.title, '/paths/' + p.slug, p.skills.join(' '), '', p.art]),
         courses: courses.map((c) => [

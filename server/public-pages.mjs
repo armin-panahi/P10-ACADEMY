@@ -52,10 +52,22 @@ function shell(brand) {
         fragment('dialog', ' id="finder"') +
         fragment('dialog', ' id="login"'),
     ),
-    footer: shared(fragment('footer', ' class="hub-foot"')),
+    footer: shared(fragment('footer', ' class="hub-foot"'))
+      .replace('class="foot-top" href="/"', 'class="foot-top" href="#top"')
+      .replace(
+        /<p>[^<]*<\/p>\s*<address>[\s\S]*?<\/address>/,
+        () => '<p>' + escape(brand.about) + '</p><address></address>',
+      ),
   }
 }
 const directory = (site) => ({
+  brand: {
+    name: site.brand.name,
+    phone: site.brand.phone,
+    email: site.brand.email,
+    social: site.brand.social,
+    footer: site.brand.footer,
+  },
   groups: site.categories,
   courses: site.courses.map((c) => [
     c.title,
@@ -521,7 +533,7 @@ export function renderPage(path, site, dev = false) {
       meta +
       '<script src="/appearance.js"></script><link rel="icon" href="/p10-mark.svg">' +
       (dev
-        ? '<link rel="stylesheet" href="/src/landing.css"><link rel="stylesheet" href="/src/academy.css">'
+        ? '<link rel="stylesheet" href="/src/landing.css"><link rel="stylesheet" href="/src/academy.css"><link rel="stylesheet" href="/src/navigation.css"><link rel="stylesheet" href="/src/footer.css">'
         : '<link rel="stylesheet" href="/reader-theme.css">') +
       '<link rel="stylesheet" href="/explore.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/members.css"><script type="application/ld+json">' +
       json(schema) +

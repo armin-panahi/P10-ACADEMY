@@ -102,6 +102,7 @@ test('only revisioned static files are precached, including lazy chunks and font
     'paths.webp',
     'appearance.js',
     'navigation.js',
+    'footer.js',
     'nav-icons.svg',
     'manifest.webmanifest',
     'student.webmanifest',

@@ -9,6 +9,7 @@ import { bindAcademy, decorateCatalog } from './academy'
 import { bindHomeBottom } from './home-bottom'
 import './academy.css'
 import './navigation.css'
+import './footer.css'
 
 // An installed copy from before the public site launched may still start at /.
 const query = new URLSearchParams(location.search)

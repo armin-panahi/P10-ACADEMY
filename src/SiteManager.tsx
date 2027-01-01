@@ -11,6 +11,7 @@ import {
   ImagePlus,
   Map,
   MessagesSquare,
+  PanelBottom,
   Pencil,
   Plus,
   Search,
@@ -19,7 +20,7 @@ import {
   Users,
 } from 'lucide-react'
 import { artNames, quizSlugs, siteProblem, validSite } from '../server/site-model.mjs'
-import type { Site, SiteState, Art, Path, Course } from './site-types'
+import type { Site, SiteState, Art, Path, Course, BrandFooter } from './site-types'
 import './site-manager.css'
 
 type Props = { setWait?: (value: boolean) => void; onDirty?: (value: boolean) => void }
@@ -33,12 +34,14 @@ const sections = {
   reviews: ['دیدگاه‌ها', MessagesSquare, 'تأیید و انتشار با رضایت'],
   projects: ['پروژه‌ها', GraduationCap, 'نمونه‌کارهای دانش‌آموزان'],
   identity: ['هویت و تماس', Settings2, 'نام، لوگو، تماس و شبکهٔ اجتماعی'],
+  footer: ['پاورقی سایت', PanelBottom, 'راه‌های تماس، خدمات و نمادهای اعتماد'],
   seo: ['سئو و قوانین', Search, 'عنوان، توضیحات و حریم خصوصی'],
 } as const
 type Section = keyof typeof sections
-type List = Exclude<Section, 'seo' | 'home' | 'identity'>
+type List = Extract<Section, keyof Site>
 type Edit = { section: Section; index: number; site: Site }
-const isList = (key: Section): key is List => !['seo', 'home', 'identity'].includes(key)
+const isList = (key: Section): key is List => !['seo', 'home', 'identity', 'footer'].includes(key)
+const perkLabels = ['پشتیبانی', 'ضمانت', 'گواهی', 'دسترسی']
 const artLabel: Record<Art, string> = {
   python: 'پایتون',
   html: 'طراحی سایت',
@@ -268,7 +271,7 @@ function InputFields({
 }) {
   const { site, section, index } = edit
   const brand = site.brand
-  function setBrand(key: keyof Site['brand']) {
+  function setBrand(key: Exclude<keyof Site['brand'], 'footer'>) {
     return (value: string) => update({ ...site, brand: { ...brand, [key]: value } })
   }
   function patch<T extends Exclude<List, 'categories'>>(key: T) {
@@ -358,6 +361,120 @@ function InputFields({
           })}
         </>
       )
+    case 'footer': {
+      const footer: BrandFooter = brand.footer ?? {
+        address: '',
+        hours: '',
+        phone2: '',
+        telegram: '',
+        instagram: '',
+        whatsapp: '',
+        perks: perkLabels.map(() => ({ title: '', subtitle: '' })),
+        badges: [],
+      }
+      const set = (changes: Partial<BrandFooter>) =>
+        update({ ...site, brand: { ...brand, footer: { ...footer, ...changes } } })
+      return (
+        <>
+          <small>این اطلاعات عمومی است. ایمیل و شمارهٔ اصلی با بخش «هویت و تماس» مشترک‌اند.</small>
+          <div className="site-pair">
+            {field('شمارهٔ تماس', brand.phone, setBrand('phone'), 32, { type: 'tel', ltr: true })}
+            {field('شمارهٔ تماس دوم', footer.phone2, (phone2) => set({ phone2 }), 32, {
+              type: 'tel',
+              ltr: true,
+            })}
+          </div>
+          <div className="site-pair">
+            {field('ایمیل', brand.email, setBrand('email'), 200, { type: 'email', ltr: true })}
+            {field('ساعت پاسخ‌گویی', footer.hours, (hours) => set({ hours }), 100)}
+          </div>
+          {field('نشانی آکادمی', footer.address, (address) => set({ address }), 240)}
+          <details>
+            <summary>شبکه‌های اجتماعی</summary>
+            <small>لینک کامل صفحهٔ رسمی آکادمی را با https وارد کنید.</small>
+            {(
+              [
+                ['telegram', 'تلگرام'],
+                ['instagram', 'اینستاگرام'],
+                ['whatsapp', 'واتس‌اپ'],
+              ] as const
+            ).map(([key, name]) => (
+              <div key={key}>
+                {field('لینک ' + name, footer[key], (value) => set({ [key]: value }), 500, {
+                  type: 'url',
+                  ltr: true,
+                })}
+              </div>
+            ))}
+          </details>
+          <details>
+            <summary>خدمات آکادمی</summary>
+            <small>
+              فقط خدمات و تعهدات واقعی را بنویسید. هر کادر خالی با متن پیش‌فرض نمایش داده می‌شود.
+            </small>
+            {footer.perks.map((perk, i) => {
+              const change = (values: Partial<typeof perk>) =>
+                set({ perks: footer.perks.map((p, j) => (i === j ? { ...p, ...values } : p)) })
+              return (
+                <div className="site-pair" key={i}>
+                  {field('عنوان ' + perkLabels[i], perk.title, (title) => change({ title }), 48)}
+                  {field(
+                    'توضیح ' + perkLabels[i],
+                    perk.subtitle,
+                    (subtitle) => change({ subtitle }),
+                    80,
+                  )}
+                </div>
+              )
+            })}
+          </details>
+          <details>
+            <summary>نمادهای اعتماد ({fa(footer.badges.length)} از ۵)</summary>
+            <small>
+              فقط نماد معتبر خود آکادمی را به همراه لینک استعلام آن در سایت صادرکننده قرار دهید.
+            </small>
+            {footer.badges.map((badge, i) => {
+              const change = (values: Partial<typeof badge>) =>
+                set({ badges: footer.badges.map((b, j) => (i === j ? { ...b, ...values } : b)) })
+              const label = 'نماد ' + fa(i + 1)
+              return (
+                <div className="site-step" key={i}>
+                  <div className="site-row">
+                    <b>{label}</b>
+                    <button
+                      type="button"
+                      className="link danger"
+                      onClick={() => set({ badges: footer.badges.filter((_, j) => j !== i) })}
+                    >
+                      حذف {label}
+                    </button>
+                  </div>
+                  {field('نام ' + label, badge.title, (title) => change({ title }), 48, {
+                    required: true,
+                  })}
+                  {field('لینک استعلام ' + label, badge.url, (url) => change({ url }), 500, {
+                    type: 'url',
+                    required: true,
+                    ltr: true,
+                  })}
+                  {image('تصویر ' + label, badge.image, (image) => change({ image }), 320)}
+                </div>
+              )
+            })}
+            {footer.badges.length < 5 && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => set({ badges: [...footer.badges, { title: '', image: '', url: '' }] })}
+              >
+                <Plus />
+                افزودن نماد
+              </button>
+            )}
+          </details>
+        </>
+      )
+    }
     case 'seo':
       return (
         <>

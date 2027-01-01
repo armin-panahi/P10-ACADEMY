@@ -96,9 +96,19 @@ export function defaultSite() {
       about:
         'در پی‌تن آکادمی برنامه‌نویسی رو با کلاس خصوصی و تمرین عملی یاد می‌گیری. برنامهٔ کلاس‌ها، تکالیف و روند یادگیری‌ات در پنل شخصی توست.',
       contact: '',
-      phone: '',
-      email: '',
+      phone: '01341561422',
+      email: 'p10academy@gmail.com',
       social: '',
+      footer: {
+        address: 'تهران، ونک، خیابان ونک، پلاک ۱۰',
+        hours: 'شنبه تا چهارشنبه، ۷ تا ۲۲',
+        phone2: '',
+        telegram: '',
+        instagram: '',
+        whatsapp: '',
+        perks: Array.from({ length: 4 }, () => ({ title: '', subtitle: '' })),
+        badges: [],
+      },
       privacy: '',
       terms: '',
       seoTitle: 'پی‌تن آکادمی | آموزش برنامه‌نویسی پایتون و طراحی وب',
@@ -201,6 +211,24 @@ const date = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString().slice(0, 10) === value
+const phone = (value) =>
+  value === '' ||
+  (typeof value === 'string' && /^\+?[0-9۰-۹٠-٩ ()-]{5,32}$/u.test(value) && /[0-9۰-۹٠-٩]/u.test(value))
+const badge = check({
+  title: text(48, true),
+  image: (value) => value !== '' && image(value),
+  url: (value) => value !== '' && link(value),
+})
+const footer = check({
+  address: text(240),
+  hours: text(100),
+  phone2: phone,
+  telegram: link,
+  instagram: link,
+  whatsapp: link,
+  perks: list(check({ title: text(48), subtitle: text(80) }), 4, 4),
+  badges: list(badge, 5),
+})
 const brand = check({
   name: text(80, true),
   logo: image,
@@ -212,11 +240,7 @@ const brand = check({
   contact: text(2000, false, true),
   privacy: text(12000, false, true),
   terms: text(12000, false, true),
-  phone: (value) =>
-    value === '' ||
-    (typeof value === 'string' &&
-      /^\+?[0-9۰-۹٠-٩ ()-]{5,32}$/u.test(value) &&
-      /[0-9۰-۹٠-٩]/u.test(value)),
+  phone,
   email: (value) =>
     value === '' || (text(200)(value) && /^[\w.+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)),
   social: link,
@@ -280,8 +304,13 @@ const collections = {
   projects: [project, 100, 'پروژه‌ها'],
 }
 export function siteProblem(site) {
-  if (!object(site) || Object.keys(site).length !== 8 || !brand(site.brand))
-    return 'نام، متن‌ها، نشانی تماس و تصاویر صفحهٔ اصلی را بررسی کنید.'
+  if (!object(site) || Object.keys(site).length !== 8 || !object(site.brand))
+    return 'ساختار اطلاعات سایت را بررسی کنید.'
+  // Older saved sites share the same identity fields but have no footer settings.
+  const { footer: settings, ...identity } = site.brand
+  if (!brand(identity)) return 'نام، متن‌ها، نشانی تماس و تصاویر صفحهٔ اصلی را بررسی کنید.'
+  if (Object.hasOwn(site.brand, 'footer') && !footer(settings))
+    return 'اطلاعات پاورقی را بررسی کنید. برای هر نماد، نام، تصویر و لینک استعلام با https لازم است.'
   if (!list(category, 40, 1)(site.categories) || !unique(site.categories.map((item) => item.trim())))
     return 'حداقل یک دسته لازم است. نام دسته‌ها باید یکتا باشد.'
   for (const [key, [test, maximum, title]] of Object.entries(collections)) {

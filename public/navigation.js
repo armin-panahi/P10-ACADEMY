@@ -5,7 +5,7 @@ function element(tag, text = '', className = '') {
   if (className) node.className = className
   return node
 }
-function icon(name) {
+export function icon(name) {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
   svg.setAttribute('class', 'icon')

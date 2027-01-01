@@ -110,7 +110,7 @@ dialog[open]:has(.site-manager) {
   line-height: 44px;
   font-weight: 650;
 }
-.site-manager details > label {
+.site-manager details > :not(summary) {
   margin-top: 10px;
 }
 .site-manager .site-image input {

@@ -1,3 +1,14 @@
+export type BrandFooter = {
+  address: string
+  hours: string
+  phone2: string
+  telegram: string
+  instagram: string
+  whatsapp: string
+  perks: { title: string; subtitle: string }[]
+  badges: { title: string; image: string; url: string }[]
+}
+
 export type Brand = {
   name: string
   logo: string
@@ -10,6 +21,7 @@ export type Brand = {
   phone: string
   email: string
   social: string
+  footer?: BrandFooter
   seoTitle: string
   seoDescription: string
   privacy: string

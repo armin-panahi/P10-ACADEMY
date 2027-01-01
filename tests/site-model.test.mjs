@@ -71,6 +71,55 @@ test('the default CMS has six upcoming courses and no invented reviews, teachers
   site.paths[0].steps[0][0] = 'changed'
   assert.notEqual(defaultSite().paths[0].steps[0][0], 'changed')
 })
+const badge = {
+  title: 'نماد نمونه',
+  image:
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  url: 'https://example.test/verify/42',
+}
+test('legacy sites and edited footer settings round-trip through the public site API', async () => {
+  const cookie = teacher()
+  const site = defaultSite()
+  const { footer } = site.brand
+  delete site.brand.footer
+  const old = await request({ cookie, body: { site, revision: 'new' } })
+  assert.equal(old.status, 200)
+  assert.deepEqual((await request()).body.site.brand, site.brand)
+
+  footer.phone2 = '۰۲۱ ۱۲۳۴۵۶۷۸'
+  footer.telegram = 'https://t.me/example'
+  footer.perks[0].title = 'پشتیبانی'
+  footer.badges.push({ ...badge })
+  site.brand.footer = footer
+  const saved = await request({ cookie, body: { site, revision: old.body.revision } })
+  assert.equal(saved.status, 200)
+  assert.deepEqual((await request()).body.site.brand.footer, footer)
+  assert.equal(defaultSite().brand.footer.badges.length, 0)
+})
+test('footer rejects invalid and oversized data, untrusted link formats and incomplete badges', () => {
+  for (const edit of [
+    (f) => (f.hours = '<script>'),
+    (f) => (f.address = 'a'.repeat(241)),
+    (f) => (f.phone2 = 'tel:123456'),
+    (f) => (f.instagram = 'javascript:alert(1)'),
+    (f) => (f.whatsapp = 'https://name:pass@example.test/'),
+    (f) => (f.telegram = 'http://example.test/'),
+    (f) => f.perks.pop(),
+    (f) => (f.perks[0].title = 'a'.repeat(49)),
+    (f) => (f.extra = 'unknown'),
+    (f) => (f.badges[0].url = 'javascript:alert(1)'),
+    (f) => (f.badges[0].image = 'data:image/svg+xml;base64,aaaa'),
+    (f) => (f.badges[0].image = ''),
+    (f) => (f.badges[0].title = ''),
+    (f) => (f.badges[0].url = ''),
+    (f) => (f.badges = Array(6).fill(f.badges[0])),
+  ]) {
+    const site = defaultSite()
+    site.brand.footer.badges = [{ ...badge }]
+    edit(site.brand.footer)
+    assert.equal(validSite(site), false, edit.toString())
+  }
+})
 test('reject broken relationships, invalid media, unsafe external URLs and incomplete publication', () => {
   for (const mutate of [
     (s) => s.categories.push(s.categories[0]),

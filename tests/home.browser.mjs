@@ -84,6 +84,101 @@ export function registerHome(test, preview) {
   )
 
   test(
+    'desktop academy footer spans the page wrap and returns to the top of the current route',
+    { timeout: 60000 },
+    async (t) => {
+      const { base, browser } = await preview(t, '4357')
+      const page = await browser.newPage({ reducedMotion: 'reduce' })
+      page.setDefaultTimeout(10000)
+      const footer = page.locator('.wide-footer')
+      const mobile = page.locator('.hub-foot .columns')
+      const card = footer.locator('.foot-card')
+      for (const [route, colorScheme] of [
+        ['/', 'light'],
+        ['/courses/python', 'dark'],
+      ]) {
+        await page.emulateMedia({ colorScheme })
+        await page.goto(base + route)
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor()
+        for (const width of [1440, 1031]) {
+          await page.setViewportSize({ width, height: 820 })
+          await card.waitFor()
+          assert.equal(await mobile.isVisible(), false)
+          const wrap = await page.locator('.mast .wrap').boundingBox()
+          assert.ok(Math.abs((await card.boundingBox()).width - wrap.width) <= 2)
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+          const columns = await card
+            .locator('.foot-grid')
+            .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' '))
+          assert.equal(columns.length, 4)
+        }
+        assert.equal(await card.locator('.foot-features > a:visible').count(), 4)
+        assert.equal(await card.locator('.foot-guide a:visible').count(), 5)
+        await card.locator('a[href="tel:01341561422"]').waitFor()
+        await card.locator('a[href="mailto:p10academy@gmail.com"]').waitFor()
+        const trust = card.locator('.foot-trust')
+        await trust.locator('a[href="https://enamad.ir/DomainListForMIMT"]').waitFor()
+        await trust.getByRole('button', { name: 'مورد بعدی' }).click()
+        await trust.locator('a[href="/privacy"]').waitFor()
+        await page.keyboard.press('ArrowRight')
+        await trust.locator('a[href="https://enamad.ir/DomainListForMIMT"]').waitFor()
+        for (const href of ['/about', '/contact', '#faq', '/terms'])
+          await card.locator(`.foot-shortcuts a[href$="${href}"]`).waitFor()
+        assert.equal(await card.locator('.foot-trust').count(), 1)
+        assert.equal(await footer.locator('.foot-strip .foot-social').count(), 1)
+        await footer.locator('.foot-strip .foot-credit').waitFor()
+        assert.equal(await card.locator('.foot-strip').count(), 0)
+        const top = footer.locator('.foot-top[href="#top"]')
+        await top.scrollIntoViewIfNeeded()
+        assert.ok(await page.evaluate(() => scrollY > 0))
+        await top.click()
+        await page.waitForURL(base + route + '#top')
+        await page.waitForFunction(() => scrollY === 0)
+        await page.setViewportSize({ width: 390, height: 844 })
+        await mobile.waitFor()
+        assert.equal(await footer.isVisible(), false)
+      }
+    },
+  )
+
+  test(
+    'teacher manages footer contact, social links and verified badge images on public pages',
+    { timeout: 60000 },
+    async (t) => {
+      const { p, browser, base } = await preview(t, '4358')
+      const click = (name) => p.getByRole('button', { name, exact: true }).click()
+      await click('تنظیمات')
+      await click('مدیریت وب‌سایت')
+      await click('پاورقی سایت')
+      const form = p.locator('.site-manager')
+      await form.getByLabel('نشانی آکادمی').fill('نشانی آزمایشی')
+      await form.getByLabel('شمارهٔ تماس دوم').fill('۰۲۱۱۲۳۴۵۶۷۸')
+      await form.locator('summary').filter({ hasText: 'شبکه‌های اجتماعی' }).click()
+      await form.getByLabel('لینک اینستاگرام').fill('https://example.test/social')
+      await form.locator('summary').filter({ hasText: 'نمادهای اعتماد' }).click()
+      await click('افزودن نماد')
+      await form.getByLabel('نام نماد ۱').fill('نشان آزمایشی')
+      await form.getByLabel('لینک استعلام نماد ۱').fill('https://example.test/badge')
+      await form.locator('input[type="file"]').setInputFiles('public/icon-192.png')
+      await form.locator('.site-image img').waitFor()
+      await click('ذخیره تغییرات')
+      await form.locator('.site-saved').waitFor()
+      const page = await browser.newPage()
+      page.setDefaultTimeout(10000)
+      for (const path of ['/', '/courses/python']) {
+        await page.goto(base + path)
+        const footer = page.locator('.wide-footer')
+        await footer.scrollIntoViewIfNeeded()
+        await footer.getByText('نشانی آزمایشی').waitFor()
+        await footer.locator('a[href="tel:02112345678"]').waitFor()
+        await footer.locator('.foot-social a[href="https://example.test/social"]').waitFor()
+        await footer.locator('a[href="https://example.test/badge"] img').evaluate((img) => img.decode())
+        assert.equal(await footer.locator('.trust-controls').isVisible(), false)
+      }
+    },
+  )
+
+  test(
     'academy homepage connects responsive navigation, discovery, projects, saving and consultation',
     { timeout: 60000 },
     async (t) => {
